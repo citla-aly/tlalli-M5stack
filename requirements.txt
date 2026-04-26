@@ -1,0 +1,10 @@
+google-cloud-bigquery
+db-dtypes
+Flask
+requests
+flask
+flask-cors
+pandas
+python-dotenv
+pyarrow
+elasticsearch
