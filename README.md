@@ -1,10 +1,10 @@
-# TLALLI : M5Stack Plants Monitoring System 
+# tlalli-M5Stack Plants Monitoring System 
 
 Motivation :  I love plants. 
 
 Introduction 
 
-TLALLI is a cloud-based system designed to help users monitor environmental conditions relevant to plant care. 
+tlalli is a cloud-based system designed to help users monitor environmental conditions relevant to plant care. 
 
 The project uses an M5Stack device and sensors to collect indoor data such as temperature, humidity, air quality, and motion, while also retrieving outdoor weather information. 
 
