@@ -95,6 +95,47 @@ def get_data():
 def hello_world():
     return "<p>Hello, World!</p>"
 
+#Endoint fr the app 
+
+@app.route('/get-history', methods=['GET'])
+
+def get_history():
+    try:
+        limit = request.args.get("limit", default=100, type=int)
+
+        q = f"""
+        SELECT *
+        FROM `{project_id}.{dataset}.{table}`
+        ORDER BY timestamp DESC
+        LIMIT {limit}
+        """
+
+        query_job = client.query(q)
+        rows = query_job.result()
+
+        data = []
+        for row in rows:
+            item = dict(row)
+
+            if "timestamp" in item and item["timestamp"] is not None:
+                item["timestamp"] = item["timestamp"].isoformat()
+
+            if "date" in item and item["date"] is not None:
+                item["date"] = str(item["date"])
+
+            data.append(item)
+
+        return {
+            "status": "success",
+            "data": data
+        }, 200
+
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e)
+        }, 500
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
