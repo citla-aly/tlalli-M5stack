@@ -7,6 +7,7 @@ import requests
 from datetime import datetime
 import os 
 from dotenv import load_dotenv
+from datetime import datetime, timezone
 
 load_dotenv() # Reads the key value from .env and adds them to environment variable. 
 
@@ -40,6 +41,7 @@ SELECT * FROM `{project_id}.{dataset}.{table}` LIMIT 10
 query_job = client.query(q)
 df = query_job.to_dataframe()
 #%%
+
 @app.route('/send-to-bigquery', methods=['POST'])
 def send_to_bigquery():
     try:
@@ -53,6 +55,11 @@ def send_to_bigquery():
 
         data = body["values"]
 
+        now = datetime.now(timezone.utc)
+
+        data["timestamp"] = now.strftime("%Y-%m-%d %H:%M:%S")
+        data["date"] = now.strftime("%Y-%m-%d")
+
         q = f"""INSERT INTO `{project_id}.{dataset}.{table}` """
 
         names = ""
@@ -61,10 +68,14 @@ def send_to_bigquery():
         for k, v in data.items():
             names += f"{k},"
 
-            if isinstance(v, (int, float)):
+            if isinstance(v, bool):
+                values += f"{str(v).upper()},"
+            elif isinstance(v, (int, float)):
                 values += f"{v},"
             elif k == "timestamp":
                 values += f"TIMESTAMP('{v}'),"
+            elif k == "date":
+                values += f"DATE('{v}'),"
             else:
                 values += f"'{v}',"
 
@@ -78,7 +89,8 @@ def send_to_bigquery():
 
         return {
             "status": "success",
-            "data": data
+            "data": data,
+            "query": q
         }, 200
 
     except Exception as e:
@@ -98,7 +110,6 @@ def hello_world():
 #Endoint fr the app 
 
 @app.route('/get-history', methods=['GET'])
-
 def get_history():
     try:
         limit = request.args.get("limit", default=100, type=int)
@@ -106,6 +117,7 @@ def get_history():
         q = f"""
         SELECT *
         FROM `{project_id}.{dataset}.{table}`
+        WHERE timestamp IS NOT NULL
         ORDER BY timestamp DESC
         LIMIT {limit}
         """
@@ -133,7 +145,8 @@ def get_history():
     except Exception as e:
         return {
             "status": "error",
-            "message": str(e)
+            "message": str(e),
+            "query": q
         }, 500
 
 
