@@ -13,11 +13,11 @@ screen.clean_screen()
 screen.set_screen_bg_color(0x000000)
 
 API_URL = "https://backend-667397382920.europe-west6.run.app/send-to-bigquery"
-
+ 
 SEND_EVERY_SECONDS = 300
 temp_flag = 295   # para probar: manda en 5 segundos. Luego cámbialo a 0.
 
-passwd = "passwordtest"
+passwd = ""
 h = hashlib.sha256(passwd.encode())
 passwd_hash = binascii.hexlify(h.digest()).decode()
 
