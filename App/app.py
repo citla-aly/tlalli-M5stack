@@ -1,7 +1,6 @@
 import streamlit as st
 import pandas as pd
 import requests
-import plotly.express as px
 
 API_URL = "https://backend-667397382920.europe-west6.run.app/get-history"
 
@@ -11,86 +10,110 @@ st.set_page_config(
     layout="wide"
 )
 
-
 st.markdown("""
-<style>           
-.h3 {
-    color: #111111 !important;
-}
+<style>
+
 .stApp {
-    background: linear-gradient(180deg, #f3fff4 0%, #ffffff 45%);
+    background: #0e1117;
+}
+
+h1, h2, h3, p, label, span {
+    color: #ffffff !important;
 }
 
 .main-title {
     font-size: 48px;
     font-weight: 800;
-    color: #1b5e20;
+    color: #7ee787 !important;
     margin-bottom: 0;
 }
 
 .subtitle {
     font-size: 18px;
-    color:#111111;
+    color: #c9d1d9 !important;
     margin-top: 0;
 }
 
 .card {
-    background: white;
+    background: #161b22;
     padding: 22px;
     border-radius: 22px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.08);
-    border: 1px solid #e0f2e9;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    border: 1px solid #30363d;
 }
 
 .metric-title {
     font-size: 15px;
-    color: #5f7161;
+    color: #c9d1d9;
 }
 
 .metric-value {
     font-size: 34px;
     font-weight: 800;
-    color: #1b5e20;
+    color: #7ee787;
 }
 
 .alert-good {
-    background: #e8f5e9;
-    color: #1b5e20;
+    background: #132d1f;
+    color: #7ee787;
     padding: 16px;
     border-radius: 16px;
     font-weight: 600;
 }
 
 .alert-warning {
-    background: #fff8e1;
-    color: #8a5a00;
+    background: #332b12;
+    color: #f2cc60;
     padding: 16px;
     border-radius: 16px;
     font-weight: 600;
 }
 
 .alert-danger {
-    background: #ffebee;
-    color: #b71c1c;
+    background: #3d1518;
+    color: #ff7b72;
     padding: 16px;
     border-radius: 16px;
     font-weight: 600;
 }
+
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<h1 class="main-title">🌱 tlalli-M5Stack Plant Monitor System</h1>', unsafe_allow_html=True)
-st.markdown('<p class="subtitle">Indoor environment monitoring for healthier plants</p>', unsafe_allow_html=True)
+st.markdown(
+    '<h1 class="main-title">🌱 tlalli-M5Stack Plant Monitor System</h1>',
+    unsafe_allow_html=True
+)
 
-limit = st.sidebar.slider("Records to load", 10, 500, 100)
+st.markdown(
+    '<p class="subtitle">Indoor environment monitoring for healthier plants</p>',
+    unsafe_allow_html=True
+)
+
+limit = st.sidebar.slider(
+    "Records to load",
+    10,
+    300,
+    100
+)
 
 @st.cache_data(ttl=30)
 def load_data(limit):
-    response = requests.get(API_URL, params={"limit": limit})
-    response.raise_for_status()
+
+    response = requests.get(
+        API_URL,
+        params={"limit": limit}
+    )
+
+    if response.status_code != 200:
+        st.error("Backend error")
+        st.code(response.text)
+        return pd.DataFrame()
+
     result = response.json()
 
     if result["status"] != "success":
+        st.error(result.get("message", "Unknown backend error"))
         return pd.DataFrame()
 
     return pd.DataFrame(result["data"])
@@ -101,15 +124,25 @@ if df.empty:
     st.warning("No data available yet.")
     st.stop()
 
-df["timestamp"] = pd.to_datetime(df["timestamp"])
+df["timestamp"] = pd.to_datetime(
+    df["timestamp"],
+    format="mixed",
+    utc=True,
+    errors="coerce"
+)
+
+df = df.dropna(subset=["timestamp"])
 df = df.sort_values("timestamp")
+
+# SOLO últimos datos recientes para gráficas bonitas
+df = df.tail(100)
 
 latest = df.iloc[-1]
 
-temperature = latest.get("indoor_t", None)
-humidity = latest.get("indoor_h", None)
-air_quality = latest.get("air_quality", None)
-detection = latest.get("detection", None)
+temperature = latest.get("indoor_t", 0)
+humidity = latest.get("indoor_h", 0)
+air_quality = latest.get("air_quality", 0)
+detection = latest.get("detection", False)
 
 col1, col2, col3, col4 = st.columns(4)
 
@@ -138,7 +171,9 @@ with col3:
     """, unsafe_allow_html=True)
 
 with col4:
+
     motion_text = "Detected" if detection else "No motion"
+
     st.markdown(f"""
     <div class="card">
         <div class="metric-title">🚶 Presence</div>
@@ -149,43 +184,58 @@ with col4:
 st.write("")
 
 if humidity < 40:
-    st.markdown('<div class="alert-danger">⚠️ Humidity is low. Plants may need attention.</div>', unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="alert-danger">⚠️ Humidity is low. Plants may need attention.</div>',
+        unsafe_allow_html=True
+    )
+
 elif humidity > 70:
-    st.markdown('<div class="alert-warning">💧 Humidity is high. Avoid overwatering.</div>', unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="alert-warning">💧 Humidity is high. Avoid overwatering.</div>',
+        unsafe_allow_html=True
+    )
+
 else:
-    st.markdown('<div class="alert-good">✅ Indoor humidity looks good.</div>', unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="alert-good">✅ Indoor humidity looks good.</div>',
+        unsafe_allow_html=True
+    )
 
 st.divider()
+
+chart_df = df.set_index("timestamp")
 
 left, right = st.columns([2, 1])
 
 with left:
+
     st.subheader("📈 Indoor temperature history")
-    fig_temp = px.line(
-        df,
-        x="timestamp",
-        y="indoor_t",
-        markers=True,
-        title=None
+
+    st.line_chart(
+        chart_df["indoor_t"],
+        height=320,
+        use_container_width=True
     )
-    fig_temp.update_layout(
-        height=380,
-        margin=dict(l=20, r=20, t=20, b=20),
-        xaxis_title="Time",
-        yaxis_title="Temperature °C"
-    )
-    st.plotly_chart(fig_temp, use_container_width=True)
 
 with right:
+
     st.subheader("🌿 Plant recommendation")
 
     if humidity < 40 and temperature > 24:
+
         recommendation = "Water soon"
         reason = "Warm and dry indoor conditions."
+
     elif humidity > 70:
+
         recommendation = "Do not water"
         reason = "Humidity is already high."
+
     else:
+
         recommendation = "No watering needed"
         reason = "Current conditions are stable."
 
@@ -197,36 +247,31 @@ with right:
     </div>
     """, unsafe_allow_html=True)
 
-st.subheader("💧 Humidity history")
-fig_hum = px.area(
-    df,
-    x="timestamp",
-    y="indoor_h",
-    title=None
-)
-fig_hum.update_layout(
-    height=330,
-    margin=dict(l=20, r=20, t=20, b=20),
-    xaxis_title="Time",
-    yaxis_title="Humidity %"
-)
-st.plotly_chart(fig_hum, use_container_width=True)
+col_hum, col_air = st.columns(2)
 
-st.subheader("🌫 Air quality history")
-fig_air = px.line(
-    df,
-    x="timestamp",
-    y="air_quality",
-    markers=True,
-    title=None
-)
-fig_air.update_layout(
-    height=330,
-    margin=dict(l=20, r=20, t=20, b=20),
-    xaxis_title="Time",
-    yaxis_title="TVOC"
-)
-st.plotly_chart(fig_air, use_container_width=True)
+with col_hum:
+
+    st.subheader("💧 Humidity history")
+
+    st.line_chart(
+        chart_df["indoor_h"],
+        height=300,
+        use_container_width=True
+    )
+
+with col_air:
+
+    st.subheader("🌫 Air quality history")
+
+    st.line_chart(
+        chart_df["air_quality"],
+        height=300,
+        use_container_width=True
+    )
 
 with st.expander("📋 View raw BigQuery data"):
-    st.dataframe(df, use_container_width=True)
+
+    st.dataframe(
+        df,
+        use_container_width=True
+    )
