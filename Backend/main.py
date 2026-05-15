@@ -8,6 +8,10 @@ from datetime import datetime
 import os 
 from dotenv import load_dotenv
 from datetime import datetime, timezone
+from llm import ask_gemini, ask_context
+import json
+from plants import PLANT_PROFILES
+from llm import plant_advice
 
 load_dotenv() # Reads the key value from .env and adds them to environment variable. 
 
@@ -131,6 +135,181 @@ def water_recommendation(
         "Conditions look stable."
     )
 
+@app.route('/ask', methods=['GET'])
+def ask():
+
+    try:
+
+        question = request.args.get("question", "")
+
+        if question == "":
+            return {
+                "status": "error",
+                "message": "Missing question"
+            }, 400
+
+        answer = ask_gemini(question)
+
+        return {
+            "status": "success",
+            "question": question,
+            "answer": answer
+        }, 200
+
+    except Exception as e:
+
+        return {
+            "status": "error",
+            "message": str(e)
+        }, 500
+
+@app.route('/ask-data', methods=['GET'])
+def ask_data():
+
+    try:
+
+        question = request.args.get("question", "")
+
+        if question == "":
+            return {
+                "status": "error",
+                "message": "Missing question"
+            }, 400
+
+        query = """
+        SELECT
+          timestamp,
+          indoor_t,
+          indoor_h,
+          outdoor_t,
+          weather_forecast,
+          air_quality,
+          air_quality_status,
+          recommendation
+        FROM `assisment1.records.app`
+        ORDER BY timestamp DESC
+        LIMIT 30
+        """
+
+        rows = client.query(query).result()
+
+        sensor_lines = []
+
+        for row in rows:
+
+            sensor_lines.append(
+                "timestamp: "
+                + str(row.timestamp)
+                + ", indoor_t: "
+                + str(row.indoor_t)
+                + ", indoor_h: "
+                + str(row.indoor_h)
+                + ", outdoor_t: "
+                + str(row.outdoor_t)
+                + ", weather: "
+                + str(row.weather_forecast)
+                + ", air_quality: "
+                + str(row.air_quality)
+                + ", air_quality_status: "
+                + str(row.air_quality_status)
+                + ", recommendation: "
+                + str(row.recommendation)
+            )
+
+        sensor_data = "\n".join(sensor_lines)
+
+        answer = ask_context(question, sensor_data)
+
+        return {
+            "status": "success",
+            "question": question,
+            "answer": answer
+        }, 200
+
+    except Exception as e:
+
+        return {
+            "status": "error",
+            "message": str(e)
+        }, 500
+    
+@app.route('/plant-advice', methods=['GET'])
+def get_plant_advice():
+
+    try:
+        plant_profile = request.args.get("plant_profile", "general")
+
+        if plant_profile not in PLANT_PROFILES:
+            plant_profile = "general"
+
+        profile_description = PLANT_PROFILES[plant_profile]
+
+        query = """
+        SELECT
+          timestamp,
+          indoor_t,
+          indoor_h,
+          outdoor_t,
+          weather_forecast,
+          speed,
+          air_quality,
+          air_quality_status,
+          recommendation
+        FROM `assisment1.records.app`
+        ORDER BY timestamp DESC
+        LIMIT 10
+        """
+
+        rows = client.query(query).result()
+
+        sensor_lines = []
+
+        for row in rows:
+            sensor_lines.append(
+                "timestamp: "
+                + str(row.timestamp)
+                + ", indoor_t: "
+                + str(row.indoor_t)
+                + ", indoor_h: "
+                + str(row.indoor_h)
+                + ", outdoor_t: "
+                + str(row.outdoor_t)
+                + ", weather: "
+                + str(row.weather_forecast)
+                + ", wind_speed: "
+                + str(row.speed)
+                + ", air_quality: "
+                + str(row.air_quality)
+                + ", air_quality_status: "
+                + str(row.air_quality_status)
+                + ", recommendation: "
+                + str(row.recommendation)
+            )
+
+        sensor_data = "\n".join(sensor_lines)
+
+        result_text = plant_advice(
+            sensor_data,
+            plant_profile,
+            profile_description
+        )
+
+        result_text = result_text.replace("```json", "").replace("```", "").strip()
+        result = json.loads(result_text)
+
+        return {
+            "status": "success",
+            "plant_profile": plant_profile,
+            "short_advice": result.get("short_advice", "CHECK SOIL"),
+            "advice": result.get("advice", "Check current plant conditions.")
+        }, 200
+
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e)
+        }, 500
+         
 @app.route('/recommendation', methods=['GET'])
 def get_recommendation():
 

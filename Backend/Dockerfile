@@ -10,6 +10,8 @@ RUN apt-get update && apt-get install -y \
 
 COPY ./main.py ./
 COPY ./requirements.txt ./
+COPY ./llm.py ./
+COPY ./plants.py ./
 
 RUN pip3 install -r requirements.txt
 
