@@ -8,6 +8,8 @@ HISTORY_URL = "https://backend-667397382920.europe-west6.run.app/get-history"
 WEATHER_URL = "https://backend-667397382920.europe-west6.run.app/weather"
 FORECAST_URL = "https://backend-667397382920.europe-west6.run.app/forecast"
 RECOMMENDATION_URL = "https://backend-667397382920.europe-west6.run.app/recommendation"
+ASK_DATA_URL = "https://backend-667397382920.europe-west6.run.app/ask-data"
+PLANT_ADVICE_URL = "https://backend-667397382920.europe-west6.run.app/plant-advice"
 
 st.set_page_config(
     page_title="tlalli-M5Stack",
@@ -76,7 +78,7 @@ h1, h2, h3, p, label, span {
 .metric-value {
     font-size: 34px;
     font-weight: 900;
-    color: #00ff88 !important;
+    color: #ff66c4 !important;
     text-align: center;
 }
 
@@ -134,7 +136,7 @@ h1, h2, h3, p, label, span {
     margin-top: 6px;
 }
 .metric-pink {
-    color: #00ff88 !important;
+    color: #ff66c4 !important;
 }
 .good {
     color: #00ff88 !important;
@@ -302,7 +304,45 @@ def forecast_card(date_text, icon_html, temp, desc, extra="", active=False):
         f'<p class="small-text">{desc}</p>'
         f'</div>'
     )
+# LLM functions 
+@st.cache_data(ttl=120)
+def load_plant_advice(plant_profile):
+    try:
+        response = requests.get(
+            PLANT_ADVICE_URL,
+            params={"plant_profile": plant_profile}
+        )
 
+        result = response.json()
+
+        if result.get("status") == "success":
+            return result
+
+    except:
+        pass
+
+    return {
+        "short_advice": "UNKNOWN",
+        "advice": "Plant advice is not available right now."
+    }
+
+def ask_tlalli(question):
+    try:
+        response = requests.get(
+            ASK_DATA_URL,
+            params={"question": question}
+        )
+
+        result = response.json()
+
+        if result.get("status") == "success":
+            return result.get("answer", "No answer available.")
+
+        return result.get("message", "Unknown error.")
+
+    except:
+        return "Could not connect to tlalli AI."
+    
 
 df = load_history(limit)
 weather = load_weather()
@@ -363,18 +403,24 @@ elif recommendation in ["CHECK SOIL", "STABLE"]:
 else:
     recommendation_class = "warn"
 
-st.markdown(
-    (
-        f'<div class="recommendation-card">'
-        f'<div class="recommendation-title">Plant watering recommendation</div>'
-        f'<div class="recommendation-value {recommendation_class}">{recommendation}</div>'
-        f'<p>{reason}</p>'
-        f'</div>'
-    ),
-    unsafe_allow_html=True
+st.subheader("🌱 AI plant advice")
+
+plant_profile = st.selectbox(
+    "Plant profile",
+    ["general", "tropical", "succulent", "herb", "flowering"]
 )
 
-st.write("")
+plant_result = load_plant_advice(plant_profile)
+
+st.markdown(f"""
+<div class="recommendation-card" style="height:auto; margin-bottom:42px;">
+    <div class="metric-title">Profile: {plant_profile}</div>
+    <div class="metric-value metric-pink">{plant_result.get("short_advice", "UNKNOWN")}</div>
+    <p>{plant_result.get("advice", "No advice available.")}</p>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
 
 col1, col2, col3, col4 = st.columns(4)
 
@@ -420,6 +466,7 @@ with col4:
         ),
         unsafe_allow_html=True
     )
+
 
 st.write("")
 
@@ -539,3 +586,21 @@ st.line_chart(
 
 with st.expander("📋 View raw BigQuery data"):
     st.dataframe(df, use_container_width=True)
+
+st.divider()
+
+st.subheader("💬 Ask tlalli")
+
+question = st.chat_input(
+    "Ask about your plant, humidity, temperature, or weather..."
+)
+
+if question:
+
+    with st.chat_message("user"):
+        st.write(question)
+
+    answer = ask_tlalli(question)
+
+    with st.chat_message("assistant"):
+        st.write(answer)
