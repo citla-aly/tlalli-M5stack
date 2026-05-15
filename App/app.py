@@ -1,6 +1,8 @@
 import streamlit as st
 import pandas as pd
 import requests
+import base64
+from pathlib import Path
 
 HISTORY_URL = "https://backend-667397382920.europe-west6.run.app/get-history"
 WEATHER_URL = "https://backend-667397382920.europe-west6.run.app/weather"
@@ -41,13 +43,70 @@ h1, h2, h3, p, label, span {
     border-radius: 22px;
     box-shadow: 0 8px 24px rgba(0,0,0,0.35);
     border: 1px solid #30363d;
-    min-height: 135px;
+    height: 180px;
+
+    display: flex;
+    flex-direction: column;
+
+    justify-content: center;
+    align-items: center;
+
+    gap: 6px;
+}
+.metric-card {
+    align-items: center;
+    text-align: center;
+}
+
+.metric-icon {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    margin-bottom: 10px;
+}
+
+.metric-title {
+    font-size: 14px;
+    color: #c9d1d9 !important;
+    margin-bottom: 6px;
+    text-align: center;
+}
+
+.metric-value {
+    font-size: 34px;
+    font-weight: 900;
+    color: #00ff88 !important;
+    text-align: center;
+}
+
+.small-text {
+    font-size: 14px;
+    color: #c9d1d9 !important;
+    margin: 0;
+    text-align: center;
+}
+.weather-icon {
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+    margin: 8px auto;
+    display: block;
 }
 
 .forecast-card {
     text-align: center;
-    min-height: 165px;
+    align-items: center;
+
+    min-height: 250px;
+
     padding: 18px;
+
+    justify-content: space-evenly;
+}
+
+.forecast-card .weather-icon {
+    width: 48px;
+    height: 48px;
 }
 
 .active-forecast {
@@ -73,35 +132,18 @@ h1, h2, h3, p, label, span {
     font-weight: 900;
     margin-top: 6px;
 }
-
-.metric-title {
-    font-size: 14px;
-    color: #c9d1d9;
-    margin-bottom: 8px;
-}
-
-.metric-value {
-    font-size: 34px;
-    font-weight: 900;
-    color: #00ff88;
-}
-
 .metric-pink {
-    color: #ff66c4;
+    color: #00ff88 !important;
 }
-
 .good {
     color: #00ff88 !important;
 }
-
 .warn {
     color: #ff66c4 !important;
 }
-
 .bad {
     color: #ff7b72 !important;
 }
-
 div[data-testid="stSidebar"] {
     background: #161b22;
 }
@@ -183,33 +225,57 @@ def air_status(value):
         return "VERY BAD"
 
 
-def weather_icon(code):
-    code = str(code)
-
-    if code.startswith("01"):
-        return "☀️"
-    elif code.startswith("02"):
-        return "🌤️"
-    elif code.startswith("03") or code.startswith("04"):
-        return "☁️"
-    elif code.startswith("09") or code.startswith("10"):
-        return "🌧️"
-    elif code.startswith("11"):
-        return "⛈️"
-    elif code.startswith("13"):
-        return "❄️"
-    elif code.startswith("50"):
-        return "🌫️"
-    else:
-        return "🌡️"
-
 def openweather_icon_url(code):
     code = str(code)
     return f"https://rodrigokamada.github.io/openweathermap/images/{code}_t.png"
 
 
 def icon_img(code, size=42):
-    return f'<img src="{openweather_icon_url(code)}" width="{size}" style="display:block;margin:auto;" />'
+    return (
+        f'<img src="{openweather_icon_url(code)}" '
+        f'width="{size}" class="weather-icon" />'
+    )
+
+
+def local_icon_img(filename, size=30):
+    image_path = Path("images") / filename
+
+    if not image_path.exists():
+        return ""
+
+    encoded = base64.b64encode(image_path.read_bytes()).decode()
+
+    return (
+        f'<img src="data:image/png;base64,{encoded}" '
+        f'width="{size}" class="metric-icon" />'
+    )
+
+
+def metric_card(icon_html, title, value, extra="", pink=False):
+    value_class = "metric-value metric-pink" if pink else "metric-value"
+
+    return (
+        f'<div class="card metric-card">'
+        f'{icon_html}'
+        f'<div class="metric-title">{title}</div>'
+        f'<div class="{value_class}">{value}</div>'
+        f'{extra}'
+        f'</div>'
+    )
+
+
+def forecast_card(date_text, icon_html, temp, desc, extra="", active=False):
+    active_class = "active-forecast" if active else ""
+
+    return (
+        f'<div class="card forecast-card {active_class}">'
+        f'<div class="metric-title">{date_text}</div>'
+        f'{icon_html}'
+        f'<div class="metric-value metric-pink">{temp}</div>'
+        f'{extra}'
+        f'<p class="small-text">{desc}</p>'
+        f'</div>'
+    )
 
 
 df = load_history(limit)
@@ -262,52 +328,63 @@ else:
     reason = "Conditions are stable. Check soil moisture before watering."
     recommendation_class = "warn"
 
-st.markdown(f"""
-<div class="recommendation-card">
-    <div class="recommendation-title">🌿 Plant watering recommendation</div>
-    <div class="recommendation-value {recommendation_class}">{recommendation}</div>
-    <p>{reason}</p>
-</div>
-""", unsafe_allow_html=True)
+st.markdown(
+    (
+        f'<div class="recommendation-card">'
+        f'<div class="recommendation-title">Plant watering recommendation</div>'
+        f'<div class="recommendation-value {recommendation_class}">{recommendation}</div>'
+        f'<p>{reason}</p>'
+        f'</div>'
+    ),
+    unsafe_allow_html=True
+)
 
 st.write("")
 
 col1, col2, col3, col4 = st.columns(4)
 
 with col1:
-    st.markdown(f"""
-    <div class="card">
-        <div class="metric-title">🌡 Indoor temperature</div>
-        <div class="metric-value">{temperature} °C</div>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        metric_card(
+            local_icon_img("termo.png", 30),
+            "Indoor temperature",
+            str(temperature) + " °C"
+        ),
+        unsafe_allow_html=True
+    )
 
 with col2:
-    st.markdown(f"""
-    <div class="card">
-        <div class="metric-title">🪴 Indoor humidity</div>
-        <div class="metric-value">{humidity} %</div>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        metric_card(
+            local_icon_img("hum.png", 30),
+            "Indoor humidity",
+            str(humidity) + " %"
+        ),
+        unsafe_allow_html=True
+    )
 
 with col3:
-    st.markdown(f"""
-    <div class="card">
-        <div class="metric-title">🌫 Air quality</div>
-        <div class="metric-value metric-pink">{air_quality_status}</div>
-        <p>TVOC: {air_quality}</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        metric_card(
+            local_icon_img("wind.png", 30),
+            "Air quality",
+            air_quality_status,
+            f'<p class="small-text">TVOC: {air_quality}</p>',
+            pink=True
+        ),
+        unsafe_allow_html=True
+    )
 
 with col4:
-    st.markdown(f"""
-    <div class="card">
-        <div class="metric-title">Outside weather</div>
-        {icon_img(weather_icon_code, 46)}
-        <div class="metric-value">{outdoor_temp} °C</div>
-        <p>{weather_main}</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        metric_card(
+            icon_img(weather_icon_code, 46),
+            "Outside weather",
+            str(outdoor_temp) + " °C",
+            f'<p class="small-text">{weather_main}</p>'
+        ),
+        unsafe_allow_html=True
+    )
 
 st.write("")
 
@@ -323,10 +400,6 @@ if len(forecast) > 0:
         forecast_df = forecast_df.dropna(subset=["datetime"])
         forecast_df["date"] = forecast_df["datetime"].dt.date
         forecast_df["hour"] = forecast_df["datetime"].dt.strftime("%H:%M")
-
-        # =========================
-        # 5-DAY FORECAST
-        # =========================
 
         st.subheader("🌦 5-day weather forecast")
 
@@ -355,7 +428,6 @@ if len(forecast) > 0:
             })
 
         daily_rows = daily_rows[:5]
-
         daily_cols = st.columns(5)
 
         for i in range(5):
@@ -363,44 +435,44 @@ if len(forecast) > 0:
                 day = daily_rows[i]
 
                 with daily_cols[i]:
-                    st.markdown(f"""
-                    <div class="card forecast-card {'active-forecast' if i == 0 else ''}">
-                        <div class="metric-title">{day["date"]}</div>
-                        {icon_img(day["icon"], 48)}
-                        <div class="metric-value metric-pink">{round(day["temp_max"], 1)}°</div>
-                        <p>{round(day["temp_min"], 1)}° min</p>
-                        <p>{day["weather"]}</p>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-        # =========================
-        # TODAY 24H FORECAST
-        # =========================
+                    st.markdown(
+                        forecast_card(
+                            str(day["date"]),
+                            icon_img(day["icon"], 48),
+                            str(round(day["temp_max"], 1)) + "°",
+                            day["weather"],
+                            f'<p class="small-text">{round(day["temp_min"], 1)}° min</p>',
+                            active=(i == 0)
+                        ),
+                        unsafe_allow_html=True
+                    )
 
         st.subheader("📊 Today's 24h forecast")
 
         today = forecast_df["date"].min()
         today_forecast = forecast_df[forecast_df["date"] == today].copy()
-
         today_forecast = today_forecast.head(8)
 
-        today_cols = st.columns(len(today_forecast))
+        if len(today_forecast) > 0:
+            today_cols = st.columns(len(today_forecast))
 
-        for col, (_, item) in zip(today_cols, today_forecast.iterrows()):
-            icon_code = item.get("weather_icon", item.get("icon", "01d"))
-            temp = item.get("temperature", "--")
-            desc = item.get("weather_main", item.get("weather_description", "--"))
-            hour = item.get("hour", "--")
+            for col, (_, item) in zip(today_cols, today_forecast.iterrows()):
+                icon_code = item.get("weather_icon", item.get("icon", "01d"))
+                temp = item.get("temperature", "--")
+                desc = item.get("weather_main", item.get("weather_description", "--"))
+                hour = item.get("hour", "--")
 
-            with col:
-                st.markdown(f"""
-                <div class="card forecast-card">
-                    <div class="metric-title">{hour}</div>
-                    {icon_img(icon_code, 42)}
-                    <div class="metric-value metric-pink">{round(float(temp), 1)}°</div>
-                    <p>{desc}</p>
-                </div>
-                """, unsafe_allow_html=True)
+                with col:
+                    st.markdown(
+                        forecast_card(
+                            hour,
+                            icon_img(icon_code, 42),
+                            str(round(float(temp), 1)) + "°",
+                            desc
+                        ),
+                        unsafe_allow_html=True
+                    )
+
 st.divider()
 
 chart_df = df.set_index("timestamp")
