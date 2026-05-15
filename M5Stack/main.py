@@ -29,7 +29,7 @@ WEATHER_EVERY_SECONDS = 600
 temp_flag = 0
 weather_counter = 600
 
-passwd = "passwordtest"
+passwd = ""
 h = hashlib.sha256(passwd.encode())
 passwd_hash = binascii.hexlify(h.digest()).decode()
 
