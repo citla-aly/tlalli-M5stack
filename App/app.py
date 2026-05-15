@@ -7,6 +7,7 @@ from pathlib import Path
 HISTORY_URL = "https://backend-667397382920.europe-west6.run.app/get-history"
 WEATHER_URL = "https://backend-667397382920.europe-west6.run.app/weather"
 FORECAST_URL = "https://backend-667397382920.europe-west6.run.app/forecast"
+RECOMMENDATION_URL = "https://backend-667397382920.europe-west6.run.app/recommendation"
 
 st.set_page_config(
     page_title="tlalli-M5Stack",
@@ -207,7 +208,32 @@ def load_forecast():
         pass
 
     return []
+@st.cache_data(ttl=60)
+def load_recommendation(indoor_h, outdoor_t, wind_speed, weather_main, forecast_main):
+    try:
+        response = requests.get(
+            RECOMMENDATION_URL,
+            params={
+                "indoor_h": indoor_h,
+                "outdoor_t": outdoor_t,
+                "wind_speed": wind_speed,
+                "weather_main": weather_main,
+                "forecast_main": forecast_main
+            }
+        )
 
+        result = response.json()
+
+        if result.get("status") == "success":
+            return result
+
+    except:
+        pass
+
+    return {
+        "recommendation": "UNKNOWN",
+        "reason": "Recommendation service unavailable."
+    }
 
 def air_status(value):
     try:
@@ -315,17 +341,26 @@ weather_icon_code = weather.get("weather_icon", weather.get("icon", "01d"))
 forecast_first = forecast[0] if len(forecast) > 0 else {}
 forecast_main = forecast_first.get("weather_main", forecast_first.get("weather_description", "--"))
 
-if humidity > 70 or weather_main == "Rain" or forecast_main == "Rain":
-    recommendation = "Do not water"
-    reason = "Humidity is already high or rain is expected soon."
+wind_speed = weather.get("wind_speed", weather.get("speed", 0))
+
+rec_result = load_recommendation(
+    humidity,
+    outdoor_temp,
+    wind_speed,
+    weather_main,
+    forecast_main
+)
+
+recommendation = rec_result.get("recommendation", "UNKNOWN")
+reason = rec_result.get("reason", "No reason available.")
+
+if recommendation in ["NO WATER", "LESS WATER"]:
     recommendation_class = "bad"
-elif humidity < 40 or weather_main == "Clear" or forecast_main == "Clear":
-    recommendation = "Water plant"
-    reason = "Indoor conditions are dry or sunny weather is expected."
+elif recommendation in ["WATER NOW", "WATER MORE"]:
     recommendation_class = "good"
+elif recommendation in ["CHECK SOIL", "STABLE"]:
+    recommendation_class = "warn"
 else:
-    recommendation = "Check soil"
-    reason = "Conditions are stable. Check soil moisture before watering."
     recommendation_class = "warn"
 
 st.markdown(
@@ -346,7 +381,7 @@ col1, col2, col3, col4 = st.columns(4)
 with col1:
     st.markdown(
         metric_card(
-            local_icon_img("termo.png", 30),
+            local_icon_img("temperature.png", 30),
             "Indoor temperature",
             str(temperature) + " °C"
         ),
@@ -356,7 +391,7 @@ with col1:
 with col2:
     st.markdown(
         metric_card(
-            local_icon_img("hum.png", 30),
+            local_icon_img("humidity.png", 30),
             "Indoor humidity",
             str(humidity) + " %"
         ),
