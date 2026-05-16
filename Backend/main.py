@@ -176,6 +176,10 @@ def ask_data():
                 "message": "Missing question"
             }, 400
 
+        # =========================
+        # 1. RECENT BIGQUERY DATA
+        # =========================
+
         query = """
         SELECT
           timestamp,
@@ -183,9 +187,12 @@ def ask_data():
           indoor_h,
           outdoor_t,
           weather_forecast,
+          weather_icon,
+          speed,
           air_quality,
           air_quality_status,
-          recommendation
+          recommendation,
+          detection
         FROM `assisment1.records.app`
         ORDER BY timestamp DESC
         LIMIT 30
@@ -195,7 +202,12 @@ def ask_data():
 
         sensor_lines = []
 
+        latest_row = None
+
         for row in rows:
+
+            if latest_row is None:
+                latest_row = row
 
             sensor_lines.append(
                 "timestamp: "
@@ -208,15 +220,90 @@ def ask_data():
                 + str(row.outdoor_t)
                 + ", weather: "
                 + str(row.weather_forecast)
+                + ", wind_speed: "
+                + str(row.speed)
                 + ", air_quality: "
                 + str(row.air_quality)
                 + ", air_quality_status: "
                 + str(row.air_quality_status)
                 + ", recommendation: "
                 + str(row.recommendation)
+                + ", detection: "
+                + str(row.detection)
             )
 
-        sensor_data = "\n".join(sensor_lines)
+        recent_sensor_data = "\n".join(sensor_lines)
+
+        # =========================
+        # 2. CURRENT WEATHER
+        # =========================
+
+        weather_data = {}
+
+        try:
+            weather_response = get_weather()
+            weather_payload = weather_response[0].get_json()
+
+            if weather_payload.get("status") == "success":
+                weather_data = weather_payload.get("data", {})
+
+        except:
+            weather_data = {}
+
+        # =========================
+        # 3. FORECAST DATA
+        # =========================
+
+        forecast_data = []
+
+        try:
+            forecast_response = forecast()
+            forecast_payload = forecast_response[0].get_json()
+
+            if forecast_payload.get("status") == "success":
+                forecast_data = forecast_payload.get("data", [])
+
+        except:
+            forecast_data = []
+
+        forecast_lines = []
+
+        for item in forecast_data[:12]:
+            forecast_lines.append(
+                "datetime: "
+                + str(item.get("datetime", "--"))
+                + ", temperature: "
+                + str(item.get("temperature", "--"))
+                + ", weather_main: "
+                + str(item.get("weather_main", "--"))
+                + ", description: "
+                + str(item.get("weather_description", "--"))
+            )
+
+        forecast_text = "\n".join(forecast_lines)
+
+        # =========================
+        # 4. BUILD CONTEXT FOR GEMINI
+        # =========================
+
+        sensor_data = """
+LATEST BIGQUERY ROW:
+{latest_row}
+
+RECENT SENSOR HISTORY:
+{recent_sensor_data}
+
+CURRENT WEATHER:
+{weather_data}
+
+FORECAST:
+{forecast_text}
+""".format(
+            latest_row=str(latest_row),
+            recent_sensor_data=recent_sensor_data,
+            weather_data=str(weather_data),
+            forecast_text=forecast_text
+        )
 
         answer = ask_context(question, sensor_data)
 
@@ -232,7 +319,7 @@ def ask_data():
             "status": "error",
             "message": str(e)
         }, 500
-    
+
 @app.route('/plant-advice', methods=['GET'])
 def get_plant_advice():
 

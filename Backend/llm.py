@@ -9,7 +9,7 @@ client = genai.Client(
 def ask_gemini(question):
 
     response = client.models.generate_content(
-        model="gemini-1.5-flash",
+        model="gemini-2.5-flash-lite",
         contents=question
     )
 
@@ -19,24 +19,23 @@ def ask_gemini(question):
 def ask_context(question, sensor_data):
 
     prompt = f"""
-You are a smart plant and indoor environment assistant.
+You are tlalli, an AI plant assistant connected to an IoT plant monitoring system.
 
-Use ONLY the provided sensor data to answer the user's question.
+Use ONLY the sensor and weather data below to answer.
+If the user asks about tomorrow or future weather, use forecast data if available.
+If the data is not available, say that it is not available.
 
-If the answer is not available in the data,
-say that the data is not available.
-
-Sensor data:
+Sensor and weather data:
 {sensor_data}
 
 User question:
 {question}
 
-Answer clearly and briefly.
+Answer naturally and briefly.
 """
 
     response = client.models.generate_content(
-        model="gemini-1.5-flash",
+        model="gemini-2.5-flash-lite",
         contents=prompt
     )
 
@@ -66,7 +65,7 @@ Return JSON only:
 """
 
     response = client.models.generate_content(
-        model="gemini-1.5-flash",
+        model="gemini-2.5-flash-lite",
         contents=prompt
     )
 
