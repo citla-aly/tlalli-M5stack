@@ -9,7 +9,7 @@ WEATHER_URL = "https://backend-667397382920.europe-west6.run.app/weather"
 FORECAST_URL = "https://backend-667397382920.europe-west6.run.app/forecast"
 RECOMMENDATION_URL = "https://backend-667397382920.europe-west6.run.app/recommendation"
 ASK_DATA_URL = "https://backend-667397382920.europe-west6.run.app/ask-data"
-PLANT_ADVICE_URL = "https://backend-667397382920.europe-west6.run.app/plant-advice"
+TLALLI_VOICE_URL = "https://backend-667397382920.europe-west6.run.app/announcement"
 
 st.set_page_config(
     page_title="tlalli-M5Stack",
@@ -47,15 +47,13 @@ h1, h2, h3, p, label, span {
     box-shadow: 0 8px 24px rgba(0,0,0,0.35);
     border: 1px solid #30363d;
     height: 180px;
-
     display: flex;
     flex-direction: column;
-
     justify-content: center;
     align-items: center;
-
     gap: 6px;
 }
+
 .metric-card {
     align-items: center;
     text-align: center;
@@ -88,6 +86,7 @@ h1, h2, h3, p, label, span {
     margin: 0;
     text-align: center;
 }
+
 .weather-icon {
     width: 46px;
     height: 46px;
@@ -99,11 +98,8 @@ h1, h2, h3, p, label, span {
 .forecast-card {
     text-align: center;
     align-items: center;
-
     min-height: 250px;
-
     padding: 18px;
-
     justify-content: space-evenly;
 }
 
@@ -135,18 +131,23 @@ h1, h2, h3, p, label, span {
     font-weight: 900;
     margin-top: 6px;
 }
+
 .metric-pink {
     color: #ff66c4 !important;
 }
+
 .good {
     color: #00ff88 !important;
 }
+
 .warn {
     color: #ff66c4 !important;
 }
+
 .bad {
     color: #ff7b72 !important;
 }
+
 div[data-testid="stSidebar"] {
     background: #161b22;
 }
@@ -210,6 +211,8 @@ def load_forecast():
         pass
 
     return []
+
+
 @st.cache_data(ttl=60)
 def load_recommendation(indoor_h, outdoor_t, wind_speed, weather_main, forecast_main):
     try:
@@ -233,15 +236,16 @@ def load_recommendation(indoor_h, outdoor_t, wind_speed, weather_main, forecast_
         pass
 
     return {
-        "recommendation": "UNKNOWN",
+        "recommendation": "TRY LATER",
         "reason": "Recommendation service unavailable."
     }
+
 
 def air_status(value):
     try:
         value = float(value)
     except:
-        return "UNKNOWN"
+        return "NO DATA"
 
     if value < 65:
         return "GOOD"
@@ -304,28 +308,9 @@ def forecast_card(date_text, icon_html, temp, desc, extra="", active=False):
         f'<p class="small-text">{desc}</p>'
         f'</div>'
     )
+
+
 # LLM functions 
-@st.cache_data(ttl=120)
-def load_plant_advice(plant_profile):
-    try:
-        response = requests.get(
-            PLANT_ADVICE_URL,
-            params={"plant_profile": plant_profile}
-        )
-
-        result = response.json()
-
-        if result.get("status") == "success":
-            return result
-
-    except:
-        pass
-
-    return {
-        "short_advice": "UNKNOWN",
-        "advice": "Plant advice is not available right now."
-    }
-
 def ask_tlalli(question):
     try:
         response = requests.get(
@@ -342,14 +327,52 @@ def ask_tlalli(question):
 
     except:
         return "Could not connect to tlalli AI."
-    
+
+
+#TTS load function 
+def load_tlalli_voice():
+    try:
+        response = requests.get(TLALLI_VOICE_URL)
+        result = response.json()
+
+        if result.get("status") == "success":
+            return result
+
+        return {
+            "message": result.get(
+                "message",
+                "Voice announcement unavailable."
+            ),
+            "audio_base64": None
+        }
+
+    except:
+        return {
+            "message": "Could not connect to tlalli voice service.",
+            "audio_base64": None
+        }
+
+
+def clean_message(message):
+    return (
+        str(message)
+        .replace("```html", "")
+        .replace("```", "")
+        .replace('<div class="small-text">', "")
+        .replace("<div>", "")
+        .replace("</div>", "")
+        .replace("<p>", "")
+        .replace("</p>", "")
+        .strip()
+    )
+
 
 df = load_history(limit)
 weather = load_weather()
 forecast = load_forecast()
 
 if df.empty:
-    st.warning("No data available yet.")
+    st.warning("df is empty. No data to display.")
     st.stop()
 
 df["timestamp"] = pd.to_datetime(
@@ -391,36 +414,64 @@ rec_result = load_recommendation(
     forecast_main
 )
 
-recommendation = rec_result.get("recommendation", "UNKNOWN")
+recommendation = rec_result.get("recommendation", "NO DATA")
 reason = rec_result.get("reason", "No reason available.")
 
 if recommendation in ["NO WATER", "LESS WATER"]:
     recommendation_class = "bad"
 elif recommendation in ["WATER NOW", "WATER MORE"]:
     recommendation_class = "good"
-elif recommendation in ["CHECK SOIL", "STABLE"]:
+elif recommendation in ["CHECK SOIL", "STABLE", "REGULAR WATER"]:
     recommendation_class = "warn"
 else:
     recommendation_class = "warn"
 
-st.subheader("🌱 AI plant advice")
 
-plant_profile = st.selectbox(
-    "Plant profile",
-    ["general", "tropical", "succulent", "herb", "flowering"]
-)
-
-plant_result = load_plant_advice(plant_profile)
+st.subheader("🌱 Plant watering recommendation")
 
 st.markdown(f"""
 <div class="recommendation-card" style="height:auto; margin-bottom:42px;">
-    <div class="metric-title">Profile: {plant_profile}</div>
-    <div class="metric-value metric-pink">{plant_result.get("short_advice", "UNKNOWN")}</div>
-    <p>{plant_result.get("advice", "No advice available.")}</p>
+    <div class="metric-value metric-pink">{recommendation}</div>
+    <p>{reason}</p>
 </div>
 """, unsafe_allow_html=True)
 
+
+#Tlalli TTS section
+st.divider()
+st.subheader("🔊")
+
+if st.button("Click for tlalli's voice advice"):
+
+    voice_result = load_tlalli_voice()
+    voice_message = clean_message(
+        voice_result.get("message", "Sorry, try again later.")
+    )
+
+    st.markdown(f"""
+    <div class="recommendation-card" style="padding:22px; height:auto;">
+        <div class="recommendation-title">
+            tlalli voice recommendation:
+        </div>
+        <div class="small-text">
+            {voice_message}
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    audio_base64 = voice_result.get("audio_base64")
+
+    if audio_base64:
+
+        audio_bytes = base64.b64decode(audio_base64)
+
+        st.audio(
+            audio_bytes,
+            format="audio/mp3"
+        )
+
 st.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+
 
 col1, col2, col3, col4 = st.columns(4)
 
@@ -466,7 +517,6 @@ with col4:
         ),
         unsafe_allow_html=True
     )
-
 
 st.write("")
 
