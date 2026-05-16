@@ -121,6 +121,28 @@ h1, h2, h3, p, label, span {
     box-shadow: 0 10px 30px rgba(255,102,196,0.15);
 }
 
+.compact-recommendation {
+    min-height: 125px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.compact-recommendation .metric-value {
+    font-size: 30px;
+}
+
+.compact-recommendation p {
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.voice-card {
+    padding: 18px;
+    height: auto;
+}
+
 .recommendation-title {
     font-size: 18px;
     color: #c9d1d9;
@@ -140,12 +162,12 @@ h1, h2, h3, p, label, span {
     color: #00ff88 !important;
 }
 
-.warn {
-    color: #ff66c4 !important;
+.normal {
+    color: #ffffff !important;
 }
 
 .bad {
-    color: #ff7b72 !important;
+    color: #ff4d4d !important;
 }
 
 div[data-testid="stSidebar"] {
@@ -256,6 +278,19 @@ def air_status(value):
     else:
         return "VERY BAD"
 
+
+def air_quality_class(status):
+    status = str(status).strip().upper()
+
+    if "GOOD" in status:
+        return "good"
+    elif status in ["OK", "NORMAL", "REGULAR"]:
+        return "normal"
+    elif "BAD" in status or "POOR" in status or "DANGER" in status or "UNHEALTHY" in status:
+        return "bad"
+    else:
+        return "normal"
+    
 
 def openweather_icon_url(code):
     code = str(code)
@@ -422,103 +457,102 @@ if recommendation in ["NO WATER", "LESS WATER"]:
 elif recommendation in ["WATER NOW", "WATER MORE"]:
     recommendation_class = "good"
 elif recommendation in ["CHECK SOIL", "STABLE", "REGULAR WATER"]:
-    recommendation_class = "warn"
+    recommendation_class = "normal"
 else:
-    recommendation_class = "warn"
+    recommendation_class = "normal"
 
 
-st.subheader("🌱 Plant watering recommendation")
+top_left, top_right = st.columns([0.85, 1.15])
 
-st.markdown(f"""
-<div class="recommendation-card" style="height:auto; margin-bottom:42px;">
-    <div class="metric-value metric-pink">{recommendation}</div>
-    <p>{reason}</p>
-</div>
-""", unsafe_allow_html=True)
-
-
-#Tlalli TTS section
-st.divider()
-st.subheader("🔊")
-
-if st.button("Click for tlalli's voice advice"):
-
-    voice_result = load_tlalli_voice()
-    voice_message = clean_message(
-        voice_result.get("message", "Sorry, try again later.")
-    )
+with top_left:
+    st.subheader("🌱 Plant watering recommendation")
 
     st.markdown(f"""
-    <div class="recommendation-card" style="padding:22px; height:auto;">
-        <div class="recommendation-title">
-            tlalli voice recommendation:
-        </div>
-        <div class="small-text">
-            {voice_message}
-        </div>
+    <div class="recommendation-card compact-recommendation">
+        <div class="metric-value {recommendation_class}">{recommendation}</div>
+        <p>{reason}</p>
     </div>
     """, unsafe_allow_html=True)
 
-    audio_base64 = voice_result.get("audio_base64")
+    st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
 
-    if audio_base64:
+    st.subheader("🔊 tlalli voice")
 
-        audio_bytes = base64.b64decode(audio_base64)
+    if st.button("Click for tlalli's voice advice"):
 
-        st.audio(
-            audio_bytes,
-            format="audio/mp3"
+        voice_result = load_tlalli_voice()
+        voice_message = clean_message(
+            voice_result.get("message", "Sorry, try again later.")
         )
 
-st.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+        st.markdown(f"""
+        <div class="recommendation-card voice-card">
+            <div class="recommendation-title">
+                tlalli voice recommendation:
+            </div>
+            <div class="small-text">
+                {voice_message}
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
 
+        audio_base64 = voice_result.get("audio_base64")
 
-col1, col2, col3, col4 = st.columns(4)
+        if audio_base64:
+            audio_bytes = base64.b64decode(audio_base64)
+            st.audio(audio_bytes, format="audio/mp3")
 
-with col1:
-    st.markdown(
-        metric_card(
-            local_icon_img("temperature.png", 30),
-            "Indoor temperature",
-            str(temperature) + " °C"
-        ),
-        unsafe_allow_html=True
-    )
+with top_right:
+    metric_row_1_col_1, metric_row_1_col_2 = st.columns(2)
 
-with col2:
-    st.markdown(
-        metric_card(
-            local_icon_img("humidity.png", 30),
-            "Indoor humidity",
-            str(humidity) + " %"
-        ),
-        unsafe_allow_html=True
-    )
+    with metric_row_1_col_1:
+        st.markdown(
+            metric_card(
+                local_icon_img("temperature.png", 30),
+                "Indoor temperature",
+                str(temperature) + " °C"
+            ),
+            unsafe_allow_html=True
+        )
 
-with col3:
-    st.markdown(
-        metric_card(
-            local_icon_img("wind.png", 30),
-            "Air quality",
-            air_quality_status,
-            f'<p class="small-text">TVOC: {air_quality}</p>',
-            pink=True
-        ),
-        unsafe_allow_html=True
-    )
+    with metric_row_1_col_2:
+        st.markdown(
+            metric_card(
+                local_icon_img("humidity.png", 30),
+                "Indoor humidity",
+                str(humidity) + " %"
+            ),
+            unsafe_allow_html=True
+        )
 
-with col4:
-    st.markdown(
-        metric_card(
-            icon_img(weather_icon_code, 46),
-            "Outside weather",
-            str(outdoor_temp) + " °C",
-            f'<p class="small-text">{weather_main}</p>'
-        ),
-        unsafe_allow_html=True
-    )
+    st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
 
-st.write("")
+    metric_row_2_col_1, metric_row_2_col_2 = st.columns(2)
+
+    with metric_row_2_col_1:
+        st.markdown(f"""
+        <div class="card metric-card">
+            {local_icon_img("wind.png", 30)}
+            <div class="metric-title">Air quality</div>
+            <div class="metric-value {air_quality_class(air_quality_status)}">
+                {air_quality_status}
+            </div>
+            <p class="small-text">TVOC: {air_quality}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with metric_row_2_col_2:
+        st.markdown(
+            metric_card(
+                icon_img(weather_icon_code, 46),
+                "Outside weather",
+                str(outdoor_temp) + " °C",
+                f'<p class="small-text">{weather_main}</p>'
+            ),
+            unsafe_allow_html=True
+        )
+
+st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
 
 if len(forecast) > 0:
     forecast_df = pd.DataFrame(forecast)
