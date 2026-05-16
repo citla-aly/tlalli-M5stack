@@ -321,6 +321,7 @@ FORECAST:
         }, 500
 
 @app.route('/plant-advice', methods=['GET'])
+
 def get_plant_advice():
 
     try:
