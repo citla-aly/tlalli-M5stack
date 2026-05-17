@@ -8,10 +8,11 @@ from datetime import datetime
 import os 
 from dotenv import load_dotenv
 from datetime import datetime, timezone
-from llm import ask_gemini, ask_context
+from llm import ask_gemini, ask_context, create_announcement, plant_advice
 import json
 from plants import PLANT_PROFILES
-from llm import plant_advice
+import base64
+from google.cloud import texttospeech
 
 load_dotenv() # Reads the key value from .env and adds them to environment variable. 
 
@@ -40,6 +41,8 @@ if credentials and not os.path.isfile(credentials):
 
 #object from google.cloud needed for API request
 client = bigquery.Client(project=project_id, location=bq_location)
+#TTS client initialization
+tts_client = texttospeech.TextToSpeechClient()
 
 app = Flask(__name__) # Create a Flask instance
 
@@ -73,10 +76,7 @@ def water_recommendation(
     low_humidity = indoor_h < 40
     high_humidity = indoor_h > 70
 
-    # =========================
-    # RAINY / COOL WEATHER
-    # =========================
-
+    #rainy case: it can lead to overwatering and root rot.
     if rainy_weather:
         return (
             "NO WATER",
@@ -88,11 +88,7 @@ def water_recommendation(
             "LESS WATER",
             "Cool temperatures reduce water uptake."
         )
-
-    # =========================
-    # HOT / DRY WEATHER
-    # =========================
-
+    #Hot weather case 
     if hot_weather and low_humidity:
 
         if windy_weather:
@@ -105,31 +101,19 @@ def water_recommendation(
             "WATER NOW",
             "Hot and dry weather increases water loss."
         )
-
-    # =========================
-    # WINDY WEATHER
-    # =========================
-
+    #Windy weather can dry out the soil faster. 
     if windy_weather and low_humidity:
         return (
             "CHECK SOIL",
             "Wind can dry plants faster than usual."
         )
-
-    # =========================
-    # HIGH HUMIDITY
-    # =========================
-
+    #High humidity can stress plants and make them more vulnerable to pests and diseases.
     if high_humidity:
         return (
             "NO WATER",
             "Humidity is already high."
         )
-
-    # =========================
-    # DEFAULT
-    # =========================
-
+    # Default case: regular watering recommendation.
     return (
         "REGULAR WATER",
         "Conditions look stable."
@@ -176,10 +160,7 @@ def ask_data():
                 "message": "Missing question"
             }, 400
 
-        # =========================
-        # 1. RECENT BIGQUERY DATA
-        # =========================
-
+        #Big Query data retrieval to build context for Gemini
         query = """
         SELECT
           timestamp,
@@ -234,10 +215,7 @@ def ask_data():
 
         recent_sensor_data = "\n".join(sensor_lines)
 
-        # =========================
-        # 2. CURRENT WEATHER
-        # =========================
-
+        #Weather data retrieval for context
         weather_data = {}
 
         try:
@@ -250,10 +228,7 @@ def ask_data():
         except:
             weather_data = {}
 
-        # =========================
-        # 3. FORECAST DATA
-        # =========================
-
+        #Forecast data retrieval for context
         forecast_data = []
 
         try:
@@ -282,10 +257,7 @@ def ask_data():
 
         forecast_text = "\n".join(forecast_lines)
 
-        # =========================
-        # 4. BUILD CONTEXT FOR GEMINI
-        # =========================
-
+        #Build context for Gemini
         sensor_data = """
 LATEST BIGQUERY ROW:
 {latest_row}
@@ -679,7 +651,90 @@ def forecast():
             "status": "error",
             "message": str(e)
         }, 500
+    
+# TTS endpoint
+@app.route('/announcement', methods=['GET'])
+def announcement():
+    try:
+        query = """
+        SELECT
+          timestamp,
+          indoor_t,
+          indoor_h,
+          outdoor_t,
+          weather_forecast,
+          speed,
+          air_quality,
+          air_quality_status,
+          recommendation
+        FROM `assisment1.records.app`
+        ORDER BY timestamp DESC
+        LIMIT 5
+        """
 
+        rows = client.query(query).result()
+
+        sensor_lines = []
+
+        for row in rows:
+            sensor_lines.append(
+                "timestamp: " + str(row.timestamp)
+                + ", indoor_t: " + str(row.indoor_t)
+                + ", indoor_h: " + str(row.indoor_h)
+                + ", outdoor_t: " + str(row.outdoor_t)
+                + ", weather: " + str(row.weather_forecast)
+                + ", wind_speed: " + str(row.speed)
+                + ", air_quality: " + str(row.air_quality)
+                + ", air_quality_status: " + str(row.air_quality_status)
+                + ", recommendation: " + str(row.recommendation)
+            )
+
+        sensor_data = "\n".join(sensor_lines)
+        
+        message = create_announcement(sensor_data)
+        message = (
+            message
+            .replace("```html", "")
+            .replace("```", "")
+            .replace("<div>", "")
+            .replace("</div>", "")
+            .replace('<div class="small-text">', "")
+            .replace("</p>", "")
+            .replace("<p>", "")
+            .strip()
+        )
+        synthesis_input = texttospeech.SynthesisInput(text=message)
+
+        voice = texttospeech.VoiceSelectionParams(
+            language_code="en-US",
+            name="en-US-Neural2-F"
+        )
+
+        audio_config = texttospeech.AudioConfig(
+            audio_encoding=texttospeech.AudioEncoding.MP3
+        )
+
+        response = tts_client.synthesize_speech(
+            input=synthesis_input,
+            voice=voice,
+            audio_config=audio_config
+        )
+
+        audio_base64 = base64.b64encode(response.audio_content).decode("utf-8")
+
+        return {
+            "status": "success",
+            "message": message,
+            "audio_base64": audio_base64,
+            "audio_format": "mp3"
+        }, 200
+
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e)
+        }, 500
+    
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
     app.run(host="0.0.0.0", port=port)

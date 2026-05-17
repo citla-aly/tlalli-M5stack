@@ -122,15 +122,15 @@ h1, h2, h3, p, label, span {
 }
 
 .compact-recommendation {
-    min-height: 125px;
-    padding: 14px;
+    min-height: 120px;
+    padding: 12px;
     display: flex;
     flex-direction: column;
     justify-content: center;
 }
 
 .compact-recommendation .metric-value {
-    font-size: 30px;
+    font-size: 24px;
 }
 
 .compact-recommendation p {
@@ -465,7 +465,7 @@ else:
 top_left, top_right = st.columns([0.85, 1.15])
 
 with top_left:
-    st.subheader("🌱 Plant watering recommendation")
+    #st.subheader("🌱 Plant watering recommendation")
 
     st.markdown(f"""
     <div class="recommendation-card compact-recommendation">
