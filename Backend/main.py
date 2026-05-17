@@ -690,7 +690,7 @@ def announcement():
             )
 
         sensor_data = "\n".join(sensor_lines)
-        
+
         message = create_announcement(sensor_data)
         message = (
             message
@@ -710,9 +710,17 @@ def announcement():
             name="en-US-Neural2-F"
         )
 
-        audio_config = texttospeech.AudioConfig(
-            audio_encoding=texttospeech.AudioEncoding.MP3
-        )
+        audio_format = request.args.get("format", "mp3")
+        if audio_format == "wav":
+            audio_config = texttospeech.AudioConfig(
+                audio_encoding=texttospeech.AudioEncoding.LINEAR16,
+                sample_rate_hertz=16000
+            )
+        else:
+            audio_format = "mp3"
+            audio_config = texttospeech.AudioConfig(
+                audio_encoding=texttospeech.AudioEncoding.MP3
+            )
 
         response = tts_client.synthesize_speech(
             input=synthesis_input,
@@ -726,7 +734,7 @@ def announcement():
             "status": "success",
             "message": message,
             "audio_base64": audio_base64,
-            "audio_format": "mp3"
+            "audio_format": audio_format
         }, 200
 
     except Exception as e:

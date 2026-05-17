@@ -22,7 +22,10 @@ FETCH_URL = "https://backend-667397382920.europe-west6.run.app/fetch"
 WEATHER_URL = "https://backend-667397382920.europe-west6.run.app/weather"
 FORECAST_URL = "https://backend-667397382920.europe-west6.run.app/forecast"
 RECOMMENDATION_URL = "https://backend-667397382920.europe-west6.run.app/recommendation"
+ANNOUNCEMENT_URL = "https://backend-667397382920.europe-west6.run.app/announcement?format=wav"
 
+ANNOUNCE_EVERY_SECONDS = 3600
+last_announcement_time = -3600
 SEND_EVERY_SECONDS = 300
 WEATHER_EVERY_SECONDS = 600
 
@@ -178,7 +181,30 @@ try:
 except:
     pass
 
+def play_presence_announcement():
+    try:
+        response = urequests.get(ANNOUNCEMENT_URL)
+        result = response.json()
+        response.close()
 
+        if result.get("status") != "success":
+            return
+
+        audio_base64 = result.get("audio_base64", "")
+
+        if audio_base64 == "":
+            return
+
+        audio_bytes = binascii.a2b_base64(audio_base64)
+        audio_path = "/flash/tlalli_announcement.wav"
+
+        with open(audio_path, "wb") as f:
+            f.write(audio_bytes)
+
+        speaker.playWAV(audio_path, volume=6)
+
+    except:
+        pass        
 while True:
 
     temperature = round(env3_0.temperature, 1)
@@ -240,10 +266,15 @@ while True:
             motion_air_label.set_text_color(GREEN)
         else:
             motion_air_label.set_text_color(ORANGE)
+
+        current_time = time.time()
+
+        if current_time - last_announcement_time >= ANNOUNCE_EVERY_SECONDS:
+            play_presence_announcement()
+            last_announcement_time = current_time
     else:
         detected_bool = False
         motion_air_label.set_text("")
-
     if weather_counter >= WEATHER_EVERY_SECONDS:
 
         try:
