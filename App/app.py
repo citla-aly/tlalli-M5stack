@@ -13,24 +13,18 @@ ASK_DATA_URL = "https://backend-667397382920.europe-west6.run.app/ask-data"
 TLALLI_VOICE_URL = "https://backend-667397382920.europe-west6.run.app/announcement"
 PLANT_ADVICE_URL = "https://backend-667397382920.europe-west6.run.app/plant-advice"
 
-st.set_page_config(
-    page_title="tlalli-M5stack",
-    page_icon="🌱",
-    layout="wide"
-)
-
 st.markdown("""
 <style>
 .stApp {
-    background: #050505;
+    background: #000000;
 }
 
 [data-testid="stAppViewContainer"] {
-    background: #050505;
+    background: #000000;
 }
 
 [data-testid="stHeader"] {
-    background: rgba(5, 5, 5, 0);
+    background: rgba(0, 0, 0, 0);
 }
 
 h1, h2, h3, p, label, span {
@@ -47,16 +41,16 @@ h1, h2, h3, p, label, span {
 
 .subtitle {
     font-size: 18px;
-    color: #a1a1aa !important;
+    color: #c7c7cc !important;
     margin-top: 0;
 }
 
 .card {
-    background: #111111;
+    background: #f2cfe3;
     padding: 22px;
     border-radius: 22px;
-    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
-    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 0 20px rgba(255,79,195,0.12);
+    border: 2px solid #ff4fc3;
     height: 180px;
     display: flex;
     flex-direction: column;
@@ -65,6 +59,13 @@ h1, h2, h3, p, label, span {
     gap: 6px;
 }
 
+.recommendation-card {
+    background: #dff5e8;
+    padding: 34px;
+    border-radius: 28px;
+    border: 2px solid #4ade80;
+    box-shadow: 0 0 18px rgba(74,222,128,0.14);
+}
 .metric-card {
     align-items: center;
     text-align: center;
@@ -79,7 +80,7 @@ h1, h2, h3, p, label, span {
 
 .metric-title {
     font-size: 14px;
-    color: #a1a1aa !important;
+    color: #4b3f4f !important;
     margin-bottom: 6px;
     text-align: center;
 }
@@ -87,13 +88,13 @@ h1, h2, h3, p, label, span {
 .metric-value {
     font-size: 34px;
     font-weight: 900;
-    color: #ff66c4 !important;
+    color: #d946a8 !important;
     text-align: center;
 }
 
 .small-text {
     font-size: 14px;
-    color: #d4d4d8 !important;
+    color: #4b3f4f !important;
     margin: 0;
     text-align: center;
 }
@@ -120,16 +121,9 @@ h1, h2, h3, p, label, span {
 }
 
 .active-forecast {
-    border: 1px solid rgba(255,102,196,0.45);
-    background: #141014;
-}
-
-.recommendation-card {
-    background: #111111;
-    padding: 34px;
-    border-radius: 28px;
-    border: 1px solid rgba(255,102,196,0.35);
-    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+    border: 2px solid #22c55e;
+    background: #dff5e8;
+    box-shadow: 0 0 20px rgba(34,197,94,0.18);
 }
 
 .compact-recommendation {
@@ -141,7 +135,7 @@ h1, h2, h3, p, label, span {
 }
 
 .compact-recommendation .metric-value {
-    font-size: 26px;
+    font-size: 28px;
 }
 
 .compact-recommendation p {
@@ -152,38 +146,39 @@ h1, h2, h3, p, label, span {
 .voice-card {
     padding: 22px;
     height: auto;
+    background: #111111;
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+.voice-card .small-text {
+    color: #f5f5f5 !important;
 }
 
 .recommendation-title {
     font-size: 18px;
-    color: #d4d4d8 !important;
-}
-
-.recommendation-value {
-    font-size: 48px;
-    font-weight: 900;
-    margin-top: 6px;
-}
-
-.metric-pink {
-    color: #ff66c4 !important;
-}
-
-.good {
-    color: #4ade80 !important;
-}
-
-.normal {
     color: #f5f5f5 !important;
 }
 
+.metric-pink {
+    color: #d946a8 !important;
+    font-weight: 900;
+}
+
+.good {
+    color: #16a34a !important;
+}
+
+.normal {
+    color: #4b3f4f !important;
+}
+
 .bad {
-    color: #ff5c5c !important;
+    color: #dc2626 !important;
 }
 
 div[data-testid="stSidebar"] {
-    background: #0a0a0a;
-    border-right: 1px solid rgba(255,255,255,0.08);
+    background: #000000;
+    border-right: 1px solid rgba(255,255,255,0.06);
 }
 
 div[data-testid="stSidebar"] * {
@@ -193,13 +188,13 @@ div[data-testid="stSidebar"] * {
 .stButton > button {
     background: #111111;
     color: #f5f5f5;
-    border: 1px solid rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.12);
     border-radius: 10px;
 }
 
 .stButton > button:hover {
-    border: 1px solid rgba(255,102,196,0.55);
-    color: #ff66c4;
+    border: 1px solid #d946a8;
+    color: #d946a8;
 }
 
 hr {
@@ -481,13 +476,13 @@ def smooth_line_chart(data, x_col, y_col, title, y_title):
             y=data[y_col],
             mode="lines",
             line=dict(
-                color="#4ade80",
+                color="#16a34a",
                 width=3,
                 shape="spline",
                 smoothing=1.3
             ),
             fill="tozeroy",
-            fillcolor="rgba(74,222,128,0.10)",
+            fillcolor="rgba(22,163,74,0.12)",
             hovertemplate="%{y}<extra></extra>"
         )
     )
@@ -495,21 +490,21 @@ def smooth_line_chart(data, x_col, y_col, title, y_title):
     fig.update_layout(
         title=title,
         height=320,
-        paper_bgcolor="#050505",
-        plot_bgcolor="#050505",
+        paper_bgcolor="#000000",
+        plot_bgcolor="#000000",
         font=dict(color="#f5f5f5"),
         margin=dict(l=20, r=20, t=55, b=20),
         xaxis=dict(
             showgrid=False,
             zeroline=False,
-            color="#a1a1aa"
+            color="#c7c7cc"
         ),
         yaxis=dict(
             title=y_title,
             showgrid=True,
-            gridcolor="rgba(255,255,255,0.08)",
+            gridcolor="rgba(255,255,255,0.04)",
             zeroline=False,
-            color="#a1a1aa"
+            color="#c7c7cc"
         )
     )
 
@@ -620,7 +615,7 @@ with top_left:
         f'<div class="small-text" '
         f'style="opacity:0.8; font-size:14px;">'
         f'Plant type: '
-        f'<span style="color:#ff66c4;">'
+        f'<span style="color:#111111;">'
         f'{plant_advice_result.get("plant_name", "Plant profile")}'
         f'</span>'
         f'</div>'
@@ -628,7 +623,7 @@ with top_left:
         f'<div class="small-text" '
         f'style="opacity:0.8; font-size:14px;">'
         f'Watering frequency: '
-        f'<span style="color:#ff66c4;">'
+        f'<span style="color:#111111;">'
         f'{plant_advice_result.get("watering_frequency", "--")}'
         f'</span>'
         f'</div>'
@@ -636,7 +631,7 @@ with top_left:
         f'<div class="small-text" '
         f'style="opacity:0.8; font-size:14px;">'
         f'Current recommendation: '
-        f'<span style="color:#ff66c4;">'
+        f'<span style="color:#111111;">'
         f'{recommendation}'
         f'</span>'
         f'</div>'
@@ -647,9 +642,9 @@ with top_left:
 
     st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
 
-    st.subheader("🔊 tlalli voice")
+    st.subheader("🔊")
 
-    if st.button("Click for tlalli's voice advice"):
+    if st.button("Play tlalli's voice"):
 
         voice_result = load_tlalli_voice()
 
@@ -680,7 +675,7 @@ with top_right:
     with metric_row_1_col_1:
         st.markdown(
             metric_card(
-                local_icon_img("temperature.png", 30),
+                local_icon_img("thermometer(1).png", 30),
                 "Indoor temperature",
                 str(temperature) + " °C"
             ),
@@ -704,7 +699,7 @@ with top_right:
     with metric_row_2_col_1:
         st.markdown(f"""
         <div class="card metric-card">
-            {local_icon_img("wind.png", 30)}
+            {local_icon_img("carbon-dioxide.png", 30)}
             <div class="metric-title">Air quality</div>
             <div class="metric-value {air_quality_class(air_quality_status)}">
                 {air_quality_status}
