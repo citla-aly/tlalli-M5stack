@@ -7,15 +7,22 @@ import urequests
 import hashlib
 import binascii
 import ntptime
+import wifiCfg
+
 
 screen = M5Screen()
 screen.clean_screen()
 screen.set_screen_bg_color(0x000000)
 
+wifiCfg.autoConnect(lcdShow=False) #TODO: set credentials in wifiCfg.py, prove this works without blocking the UI
+
 try:
     ntptime.client(host='pool.ntp.org', timezone=2)
 except:
     pass
+
+screen.clean_screen()
+screen.set_screen_bg_color(0x000000)
 
 SEND_URL = "https://backend-667397382920.europe-west6.run.app/send-to-bigquery"
 FETCH_URL = "https://backend-667397382920.europe-west6.run.app/fetch"
@@ -146,7 +153,7 @@ def draw_week_forecast(forecast_data):
 time_label = M5Label('--:--', x=20, y=8, color=WHITE, font=FONT_MONT_14, parent=None)
 date_label = M5Label('--.--.----', x=80, y=8, color=WHITE, font=FONT_MONT_14, parent=None)
 motion_air_label = M5Label('', x=180, y=8, color=PINK_LIGHT, font=FONT_MONT_14, parent=None)
-
+humidity_alert_label = M5Label('', x=180, y=24, color=ORANGE, font=FONT_MONT_14, parent=None)
 air_label = M5Label('Air Condition: --', x=10, y=155, color=PINK_LIGHT, font=FONT_MONT_14, parent=None)
 
 lcd.rect(5, 45, 105, 105, PINK)
@@ -175,9 +182,31 @@ try:
     response.close()
 
     if fetch_result.get("status") == "success":
+
         last_data = fetch_result.get("data", {})
+
         temp_value.set_text(str(last_data.get("indoor_t", "--")))
         hum_value.set_text(str(last_data.get("indoor_h", "--")))
+
+        current_outdoor_t = last_data.get("outdoor_t", 0)
+        current_weather_main = last_data.get("weather_forecast", "--")
+        current_weather_icon = last_data.get("weather_icon", "01d")
+        current_wind_speed = last_data.get("speed", 0)
+        current_recommendation = last_data.get("recommendation", "--")
+
+        outside_value.set_text(str(current_outdoor_t) + "°c")
+
+        air_status_text = str(
+            last_data.get("air_quality_status", "Ok")
+        )
+
+        air_label.set_text(
+            "Air Condition: " + air_status_text
+        )
+
+        lcd.rect(238, 58, 40, 40, BLACK, BLACK)
+        lcd.image(242, 58, weather_image(current_weather_icon))
+
 except:
     pass
 
@@ -257,24 +286,41 @@ while True:
     hum_value.set_text(str(humidity))
 
     if detection:
+
         detected_bool = True
+
         motion_air_label.set_text(current_recommendation)
 
         if current_recommendation == "NO WATER":
             motion_air_label.set_text_color(RED)
-        elif current_recommendation == "WATER NOW" or current_recommendation == "WATER MORE":
+
+        elif (
+            current_recommendation == "WATER NOW"
+            or current_recommendation == "WATER MORE"
+        ):
             motion_air_label.set_text_color(GREEN)
+
         else:
             motion_air_label.set_text_color(ORANGE)
+
+        if humidity < 40:
+            humidity_alert_label.set_text("LOW HUMIDITY!")
+            humidity_alert_label.set_text_color(ORANGE)
+        else:
+            humidity_alert_label.set_text("")
 
         current_time = time.time()
 
         if current_time - last_announcement_time >= ANNOUNCE_EVERY_SECONDS:
             play_presence_announcement()
             last_announcement_time = current_time
+
     else:
+
         detected_bool = False
         motion_air_label.set_text("")
+        humidity_alert_label.set_text("")
+            
     if weather_counter >= WEATHER_EVERY_SECONDS:
 
         try:
@@ -306,7 +352,7 @@ while True:
                 outside_value.set_text(outdoor_t_display + "°c")
                 outside_value.set_text_color(PINK_LIGHT)
 
-                lcd.rect(238, 58, 40, 40, BLACK, BLACK)
+                lcd.rect(242, 58, 40, 40, BLACK, BLACK)
                 lcd.image(242, 58, weather_image(weather_icon_code))
 
         except:

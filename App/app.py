@@ -10,6 +10,7 @@ FORECAST_URL = "https://backend-667397382920.europe-west6.run.app/forecast"
 RECOMMENDATION_URL = "https://backend-667397382920.europe-west6.run.app/recommendation"
 ASK_DATA_URL = "https://backend-667397382920.europe-west6.run.app/ask-data"
 TLALLI_VOICE_URL = "https://backend-667397382920.europe-west6.run.app/announcement"
+PLANT_ADVICE_URL = "https://backend-667397382920.europe-west6.run.app/plant-advice"
 
 st.set_page_config(
     page_title="tlalli-M5Stack",
@@ -262,6 +263,29 @@ def load_recommendation(indoor_h, outdoor_t, wind_speed, weather_main, forecast_
         "reason": "Recommendation service unavailable."
     }
 
+@st.cache_data(ttl=60)
+def load_plant_advice(plant_profile):
+    try:
+        response = requests.get(
+            PLANT_ADVICE_URL,
+            params={"plant_profile": plant_profile}
+        )
+
+        result = response.json()
+
+        if result.get("status") == "success":
+            return result
+
+    except:
+        pass
+
+    return {
+        "plant_name": "General plant",
+        "watering_frequency": "--",
+        "humidity_status": "NO DATA",
+        "advice": "Plant profile advice unavailable.",
+        "level": "warning"
+    }
 
 def air_status(value):
     try:
@@ -452,6 +476,20 @@ rec_result = load_recommendation(
 recommendation = rec_result.get("recommendation", "NO DATA")
 reason = rec_result.get("reason", "No reason available.")
 
+#
+plant_profile = st.sidebar.selectbox(
+    "Plant profile",
+    ["general", "succulent", "tropical", "herbs"]
+)
+
+plant_advice_result = load_plant_advice(plant_profile)
+
+plant_advice_class = "good"
+
+if plant_advice_result.get("level") == "warning":
+    plant_advice_class = "bad"
+
+#
 if recommendation in ["NO WATER", "LESS WATER"]:
     recommendation_class = "bad"
 elif recommendation in ["WATER NOW", "WATER MORE"]:
@@ -465,14 +503,30 @@ else:
 top_left, top_right = st.columns([0.85, 1.15])
 
 with top_left:
-    #st.subheader("🌱 Plant watering recommendation")
 
-    st.markdown(f"""
-    <div class="recommendation-card compact-recommendation">
-        <div class="metric-value {recommendation_class}">{recommendation}</div>
-        <p>{reason}</p>
-    </div>
-    """, unsafe_allow_html=True)
+    recommendation_html = (
+        f'<div class="recommendation-card compact-recommendation">'
+        f'<div class="metric-value {recommendation_class}">{recommendation}</div>'
+        f'<p>{reason}</p>'
+        f'</div>'
+    )
+
+    st.markdown(recommendation_html, unsafe_allow_html=True)
+
+    st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
+
+    plant_html = (
+        f'<div class="recommendation-card compact-recommendation">'
+        f'<div class="metric-title">{plant_advice_result.get("plant_name", "Plant profile")}</div>'
+        f'<div class="metric-value {plant_advice_class}">'
+        f'{plant_advice_result.get("humidity_status", "NO DATA")}'
+        f'</div>'
+        f'<p class="small-text">{plant_advice_result.get("advice", "No advice available.")}</p>'
+        f'<p class="small-text">Watering frequency: {plant_advice_result.get("watering_frequency", "--")}</p>'
+        f'</div>'
+    )
+
+    st.markdown(plant_html, unsafe_allow_html=True)
 
     st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
 
@@ -481,27 +535,29 @@ with top_left:
     if st.button("Click for tlalli's voice advice"):
 
         voice_result = load_tlalli_voice()
+
         voice_message = clean_message(
-            voice_result.get("message", "Sorry, try again later.")
+            voice_result.get(
+                "message",
+                "Sorry, try again later."
+            )
         )
 
-        st.markdown(f"""
-        <div class="recommendation-card voice-card">
-            <div class="recommendation-title">
-                tlalli voice recommendation:
-            </div>
-            <div class="small-text">
-                {voice_message}
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        voice_html = (
+            f'<div class="recommendation-card voice-card">'
+            f'<div class="recommendation-title">tlalli voice recommendation:</div>'
+            f'<div class="small-text">{voice_message}</div>'
+            f'</div>'
+        )
+
+        st.markdown(voice_html, unsafe_allow_html=True)
 
         audio_base64 = voice_result.get("audio_base64")
 
         if audio_base64:
             audio_bytes = base64.b64decode(audio_base64)
             st.audio(audio_bytes, format="audio/mp3")
-
+                        
 with top_right:
     metric_row_1_col_1, metric_row_1_col_2 = st.columns(2)
 

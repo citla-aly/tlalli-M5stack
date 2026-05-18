@@ -1,6 +1,6 @@
-from flask import Flask, jsonify, request
-from flask_cors import CORS
-import pandas as pd
+from flask import Flask, jsonify, request #libraries for create API endpoints and handle requests
+from flask_cors import CORS #library to handle cross-origin requests, allowing frontend and backend to communicate. 
+import pandas as pd 
 import os
 from google.cloud import bigquery
 import requests
@@ -8,9 +8,9 @@ from datetime import datetime
 import os 
 from dotenv import load_dotenv
 from datetime import datetime, timezone
-from llm import ask_gemini, ask_context, create_announcement, plant_advice
+from llm import ask_gemini, ask_context, create_announcement #plant_advice Maybe remove plant advice.
 import json
-from plants import PLANT_PROFILES
+from plants import plant_profiles, profile_humidity_alert
 import base64
 from google.cloud import texttospeech
 
@@ -294,82 +294,64 @@ FORECAST:
 
 @app.route('/plant-advice', methods=['GET'])
 
+@app.route('/plant-advice', methods=['GET'])
 def get_plant_advice():
 
     try:
+
         plant_profile = request.args.get("plant_profile", "general")
 
-        if plant_profile not in PLANT_PROFILES:
+        if plant_profile not in plant_profiles:
             plant_profile = "general"
-
-        profile_description = PLANT_PROFILES[plant_profile]
 
         query = """
         SELECT
           timestamp,
           indoor_t,
           indoor_h,
-          outdoor_t,
-          weather_forecast,
-          speed,
           air_quality,
           air_quality_status,
           recommendation
         FROM `assisment1.records.app`
         ORDER BY timestamp DESC
-        LIMIT 10
+        LIMIT 1
         """
 
-        rows = client.query(query).result()
+        rows = list(client.query(query).result())
 
-        sensor_lines = []
+        if len(rows) == 0:
+            return {
+                "status": "empty",
+                "message": "No sensor data available."
+            }, 200
 
-        for row in rows:
-            sensor_lines.append(
-                "timestamp: "
-                + str(row.timestamp)
-                + ", indoor_t: "
-                + str(row.indoor_t)
-                + ", indoor_h: "
-                + str(row.indoor_h)
-                + ", outdoor_t: "
-                + str(row.outdoor_t)
-                + ", weather: "
-                + str(row.weather_forecast)
-                + ", wind_speed: "
-                + str(row.speed)
-                + ", air_quality: "
-                + str(row.air_quality)
-                + ", air_quality_status: "
-                + str(row.air_quality_status)
-                + ", recommendation: "
-                + str(row.recommendation)
-            )
+        latest = rows[0]
+        indoor_h = float(latest.indoor_h)
 
-        sensor_data = "\n".join(sensor_lines)
-
-        result_text = plant_advice(
-            sensor_data,
-            plant_profile,
-            profile_description
+        humidity_result = profile_humidity_alert(
+            indoor_h,
+            plant_profile
         )
-
-        result_text = result_text.replace("```json", "").replace("```", "").strip()
-        result = json.loads(result_text)
 
         return {
             "status": "success",
             "plant_profile": plant_profile,
-            "short_advice": result.get("short_advice", "CHECK SOIL"),
-            "advice": result.get("advice", "Check current plant conditions.")
+            "plant_name": plant_profiles[plant_profile]["name"],
+            "watering_frequency": plant_profiles[plant_profile]["watering_frequency"],
+            "humidity": indoor_h,
+            "humidity_status": humidity_result["status"],
+            "level": humidity_result["level"],
+            "advice": humidity_result["advice"],
+            "recommendation": str(latest.recommendation),
+            "air_quality_status": str(latest.air_quality_status)
         }, 200
 
     except Exception as e:
+
         return {
             "status": "error",
             "message": str(e)
-        }, 500
-         
+        }, 500         
 @app.route('/recommendation', methods=['GET'])
 def get_recommendation():
 
