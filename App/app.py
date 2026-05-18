@@ -3,6 +3,7 @@ import pandas as pd
 import requests
 import base64
 from pathlib import Path
+import plotly.graph_objects as go
 
 HISTORY_URL = "https://backend-667397382920.europe-west6.run.app/get-history"
 WEATHER_URL = "https://backend-667397382920.europe-west6.run.app/weather"
@@ -13,7 +14,7 @@ TLALLI_VOICE_URL = "https://backend-667397382920.europe-west6.run.app/announceme
 PLANT_ADVICE_URL = "https://backend-667397382920.europe-west6.run.app/plant-advice"
 
 st.set_page_config(
-    page_title="tlalli-M5Stack",
+    page_title="tlalli-M5stack",
     page_icon="🌱",
     layout="wide"
 )
@@ -21,32 +22,41 @@ st.set_page_config(
 st.markdown("""
 <style>
 .stApp {
-    background: #0e1117;
+    background: #050505;
+}
+
+[data-testid="stAppViewContainer"] {
+    background: #050505;
+}
+
+[data-testid="stHeader"] {
+    background: rgba(5, 5, 5, 0);
 }
 
 h1, h2, h3, p, label, span {
-    color: #ffffff !important;
+    color: #f5f5f5 !important;
 }
 
 .main-title {
     font-size: 46px;
     font-weight: 900;
-    color: #ff66c4 !important;
+    color: #f5f5f5 !important;
     margin-bottom: 0;
+    letter-spacing: -1px;
 }
 
 .subtitle {
     font-size: 18px;
-    color: #c9d1d9 !important;
+    color: #a1a1aa !important;
     margin-top: 0;
 }
 
 .card {
-    background: #161b22;
+    background: #111111;
     padding: 22px;
     border-radius: 22px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-    border: 1px solid #30363d;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+    border: 1px solid rgba(255,255,255,0.08);
     height: 180px;
     display: flex;
     flex-direction: column;
@@ -69,7 +79,7 @@ h1, h2, h3, p, label, span {
 
 .metric-title {
     font-size: 14px;
-    color: #c9d1d9 !important;
+    color: #a1a1aa !important;
     margin-bottom: 6px;
     text-align: center;
 }
@@ -83,7 +93,7 @@ h1, h2, h3, p, label, span {
 
 .small-text {
     font-size: 14px;
-    color: #c9d1d9 !important;
+    color: #d4d4d8 !important;
     margin: 0;
     text-align: center;
 }
@@ -110,43 +120,43 @@ h1, h2, h3, p, label, span {
 }
 
 .active-forecast {
-    border: 1px solid #ff66c4;
-    background: #25101f;
+    border: 1px solid rgba(255,102,196,0.45);
+    background: #141014;
 }
 
 .recommendation-card {
-    background: linear-gradient(135deg, #25101f 0%, #161b22 70%);
+    background: #111111;
     padding: 34px;
     border-radius: 28px;
-    border: 1px solid #ff66c4;
-    box-shadow: 0 10px 30px rgba(255,102,196,0.15);
+    border: 1px solid rgba(255,102,196,0.35);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
 }
 
 .compact-recommendation {
     min-height: 120px;
-    padding: 12px;
+    padding: 18px;
     display: flex;
     flex-direction: column;
     justify-content: center;
 }
 
 .compact-recommendation .metric-value {
-    font-size: 24px;
+    font-size: 26px;
 }
 
 .compact-recommendation p {
-    font-size: 13px;
-    line-height: 1.35;
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 .voice-card {
-    padding: 18px;
+    padding: 22px;
     height: auto;
 }
 
 .recommendation-title {
     font-size: 18px;
-    color: #c9d1d9;
+    color: #d4d4d8 !important;
 }
 
 .recommendation-value {
@@ -160,25 +170,46 @@ h1, h2, h3, p, label, span {
 }
 
 .good {
-    color: #00ff88 !important;
+    color: #4ade80 !important;
 }
 
 .normal {
-    color: #ffffff !important;
+    color: #f5f5f5 !important;
 }
 
 .bad {
-    color: #ff4d4d !important;
+    color: #ff5c5c !important;
 }
 
 div[data-testid="stSidebar"] {
-    background: #161b22;
+    background: #0a0a0a;
+    border-right: 1px solid rgba(255,255,255,0.08);
+}
+
+div[data-testid="stSidebar"] * {
+    color: #f5f5f5 !important;
+}
+
+.stButton > button {
+    background: #111111;
+    color: #f5f5f5;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 10px;
+}
+
+.stButton > button:hover {
+    border: 1px solid rgba(255,102,196,0.55);
+    color: #ff66c4;
+}
+
+hr {
+    border-color: rgba(255,255,255,0.08);
 }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown(
-    '<h1 class="main-title">🌱 tlalli Plant Recommender</h1>',
+    '<h1 class="main-title">  tlalli-M5stack </h1>',
     unsafe_allow_html=True
 )
 
@@ -188,7 +219,6 @@ st.markdown(
 )
 
 limit = st.sidebar.slider("Records to load", 10, 500, 100)
-
 
 @st.cache_data(ttl=30)
 def load_history(limit):
@@ -382,26 +412,42 @@ def ask_tlalli(question):
         if result.get("status") == "success":
             return result.get("answer", "No answer available.")
 
-        return result.get("message", "Unknown error.")
+        message = result.get("message", "Unknown error.")
+
+        if "503" in message or "UNAVAILABLE" in message:
+            return "tlalli AI is busy right now. Please try again in a moment."
+
+        return message
 
     except:
         return "Could not connect to tlalli AI."
 
-
 #TTS load function 
 def load_tlalli_voice():
     try:
-        response = requests.get(TLALLI_VOICE_URL)
+        response = requests.get(
+            TLALLI_VOICE_URL,
+            timeout=25
+        )
+
         result = response.json()
 
         if result.get("status") == "success":
             return result
 
+        message = result.get("message", "Voice announcement unavailable.")
+
+        if "503" in message or "UNAVAILABLE" in message:
+            message = "tlalli voice is busy right now. Please try again in a moment."
+
         return {
-            "message": result.get(
-                "message",
-                "Voice announcement unavailable."
-            ),
+            "message": message,
+            "audio_base64": None
+        }
+
+    except requests.exceptions.Timeout:
+        return {
+            "message": "tlalli voice is taking too long. Please try again in a moment.",
             "audio_base64": None
         }
 
@@ -410,7 +456,6 @@ def load_tlalli_voice():
             "message": "Could not connect to tlalli voice service.",
             "audio_base64": None
         }
-
 
 def clean_message(message):
     return (
@@ -425,6 +470,52 @@ def clean_message(message):
         .strip()
     )
 
+#Graphics 
+
+def smooth_line_chart(data, x_col, y_col, title, y_title):
+    fig = go.Figure()
+
+    fig.add_trace(
+        go.Scatter(
+            x=data[x_col],
+            y=data[y_col],
+            mode="lines",
+            line=dict(
+                color="#4ade80",
+                width=3,
+                shape="spline",
+                smoothing=1.3
+            ),
+            fill="tozeroy",
+            fillcolor="rgba(74,222,128,0.10)",
+            hovertemplate="%{y}<extra></extra>"
+        )
+    )
+
+    fig.update_layout(
+        title=title,
+        height=320,
+        paper_bgcolor="#050505",
+        plot_bgcolor="#050505",
+        font=dict(color="#f5f5f5"),
+        margin=dict(l=20, r=20, t=55, b=20),
+        xaxis=dict(
+            showgrid=False,
+            zeroline=False,
+            color="#a1a1aa"
+        ),
+        yaxis=dict(
+            title=y_title,
+            showgrid=True,
+            gridcolor="rgba(255,255,255,0.08)",
+            zeroline=False,
+            color="#a1a1aa"
+        )
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+#Load data    
 
 df = load_history(limit)
 weather = load_weather()
@@ -504,28 +595,54 @@ top_left, top_right = st.columns([0.85, 1.15])
 
 with top_left:
 
-    recommendation_html = (
-        f'<div class="recommendation-card compact-recommendation">'
-        f'<div class="metric-value {recommendation_class}">{recommendation}</div>'
-        f'<p>{reason}</p>'
-        f'</div>'
-    )
-
-    st.markdown(recommendation_html, unsafe_allow_html=True)
-
-    st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
 
     plant_html = (
         f'<div class="recommendation-card compact-recommendation">'
-        f'<div class="metric-title">{plant_advice_result.get("plant_name", "Plant profile")}</div>'
+        
+        f'<div class="metric-title">'
+        f'</div>'
+
+        f'<div style="height:10px"></div>'
+
         f'<div class="metric-value {plant_advice_class}">'
         f'{plant_advice_result.get("humidity_status", "NO DATA")}'
         f'</div>'
-        f'<p class="small-text">{plant_advice_result.get("advice", "No advice available.")}</p>'
-        f'<p class="small-text">Watering frequency: {plant_advice_result.get("watering_frequency", "--")}</p>'
+
+        f'<div style="height:16px"></div>'
+
+        f'<div class="small-text" '
+        f'style="font-size:16px; line-height:1.6;">'
+        f'{plant_advice_result.get("advice", "No advice available.")}'
+        f'</div>'
+
+        f'<div style="height:18px"></div>'
+
+        f'<div class="small-text" '
+        f'style="opacity:0.8; font-size:14px;">'
+        f'Plant type: '
+        f'<span style="color:#ff66c4;">'
+        f'{plant_advice_result.get("plant_name", "Plant profile")}'
+        f'</span>'
+        f'</div>'
+
+        f'<div class="small-text" '
+        f'style="opacity:0.8; font-size:14px;">'
+        f'Watering frequency: '
+        f'<span style="color:#ff66c4;">'
+        f'{plant_advice_result.get("watering_frequency", "--")}'
+        f'</span>'
+        f'</div>'
+
+        f'<div class="small-text" '
+        f'style="opacity:0.8; font-size:14px;">'
+        f'Current recommendation: '
+        f'<span style="color:#ff66c4;">'
+        f'{recommendation}'
+        f'</span>'
+        f'</div>'
+
         f'</div>'
     )
-
     st.markdown(plant_html, unsafe_allow_html=True)
 
     st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
@@ -545,7 +662,6 @@ with top_left:
 
         voice_html = (
             f'<div class="recommendation-card voice-card">'
-            f'<div class="recommendation-title">tlalli voice recommendation:</div>'
             f'<div class="small-text">{voice_message}</div>'
             f'</div>'
         )
@@ -557,7 +673,7 @@ with top_left:
         if audio_base64:
             audio_bytes = base64.b64decode(audio_base64)
             st.audio(audio_bytes, format="audio/mp3")
-                        
+
 with top_right:
     metric_row_1_col_1, metric_row_1_col_2 = st.columns(2)
 
@@ -703,26 +819,17 @@ left_chart, right_chart = st.columns(2)
 
 with left_chart:
     st.subheader("📈 Indoor temperature history")
-    st.line_chart(
-        chart_df["indoor_t"],
-        height=320,
-        use_container_width=True
-    )
+    temp_chart_df = df[["timestamp", "indoor_t"]].copy()
+    smooth_line_chart(temp_chart_df, "timestamp", "indoor_t", "Indoor temperature history", "°C")
 
 with right_chart:
     st.subheader("💧 Indoor humidity history")
-    st.line_chart(
-        chart_df["indoor_h"],
-        height=320,
-        use_container_width=True
-    )
+    humidity_chart_df = df[["timestamp", "indoor_h"]].copy()
+    smooth_line_chart(humidity_chart_df, "timestamp", "indoor_h", "Indoor humidity history", "%")
 
 st.subheader("🌫 Air quality / TVOC history")
-st.line_chart(
-    chart_df["air_quality"],
-    height=320,
-    use_container_width=True
-)
+air_chart_df = df[["timestamp", "air_quality"]].copy()
+smooth_line_chart(air_chart_df, "timestamp", "air_quality", "Air quality / TVOC history", "TVOC")
 
 with st.expander("📋 View raw BigQuery data"):
     st.dataframe(df, use_container_width=True)
