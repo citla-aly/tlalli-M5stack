@@ -407,12 +407,15 @@ def ask_tlalli(question):
         if result.get("status") == "success":
             return result.get("answer", "No answer available.")
 
-        message = result.get("message", "Unknown error.")
+        message = str(result.get("message", "Unknown error."))
+
+        if "429" in message or "RESOURCE_EXHAUSTED" in message or "quota" in message:
+            return "tlalli AI reached its daily request limit. Please try again later."
 
         if "503" in message or "UNAVAILABLE" in message:
             return "tlalli AI is busy right now. Please try again in a moment."
 
-        return message
+        return "tlalli AI could not answer right now. Please try again later."
 
     except:
         return "Could not connect to tlalli AI."
@@ -430,7 +433,13 @@ def load_tlalli_voice():
         if result.get("status") == "success":
             return result
 
-        message = result.get("message", "Voice announcement unavailable.")
+        message = str(result.get("message", "Voice announcement unavailable."))
+
+        if "429" in message or "RESOURCE_EXHAUSTED" in message or "quota" in message:
+            message = "tlalli voice reached its daily request limit. Please try again later."
+
+        if "503" in message or "UNAVAILABLE" in message:
+            message = "tlalli voice is busy right now. Please try again in a moment."
 
         if "503" in message or "UNAVAILABLE" in message:
             message = "tlalli voice is busy right now. Please try again in a moment."
@@ -615,7 +624,7 @@ with top_left:
         f'<div class="small-text" '
         f'style="opacity:0.8; font-size:14px;">'
         f'Plant type: '
-        f'<span style="color:#111111;">'
+        f'</span>'
         f'{plant_advice_result.get("plant_name", "Plant profile")}'
         f'</span>'
         f'</div>'
@@ -623,7 +632,7 @@ with top_left:
         f'<div class="small-text" '
         f'style="opacity:0.8; font-size:14px;">'
         f'Watering frequency: '
-        f'<span style="color:#111111;">'
+        f'</span>'
         f'{plant_advice_result.get("watering_frequency", "--")}'
         f'</span>'
         f'</div>'
@@ -631,7 +640,7 @@ with top_left:
         f'<div class="small-text" '
         f'style="opacity:0.8; font-size:14px;">'
         f'Current recommendation: '
-        f'<span style="color:#111111;">'
+        f'</span>'
         f'{recommendation}'
         f'</span>'
         f'</div>'
@@ -780,7 +789,7 @@ if len(forecast) > 0:
                         unsafe_allow_html=True
                     )
 
-        st.subheader("📊 Today's 24h forecast")
+        st.subheader("🌦 Today's 24h forecast")
 
         today = forecast_df["date"].min()
         today_forecast = forecast_df[forecast_df["date"] == today].copy()
@@ -813,18 +822,18 @@ chart_df = df.set_index("timestamp")
 left_chart, right_chart = st.columns(2)
 
 with left_chart:
-    st.subheader("📈 Indoor temperature history")
+    st.subheader(" 🌡 Indoor temperature")
     temp_chart_df = df[["timestamp", "indoor_t"]].copy()
-    smooth_line_chart(temp_chart_df, "timestamp", "indoor_t", "Indoor temperature history", "°C")
+    smooth_line_chart(temp_chart_df, "timestamp", "indoor_t", "", "°C")
 
 with right_chart:
-    st.subheader("💧 Indoor humidity history")
+    st.subheader("💧 Indoor humidity")
     humidity_chart_df = df[["timestamp", "indoor_h"]].copy()
-    smooth_line_chart(humidity_chart_df, "timestamp", "indoor_h", "Indoor humidity history", "%")
+    smooth_line_chart(humidity_chart_df, "timestamp", "indoor_h", "", "%")
 
 st.subheader("🌫 Air quality / TVOC history")
 air_chart_df = df[["timestamp", "air_quality"]].copy()
-smooth_line_chart(air_chart_df, "timestamp", "air_quality", "Air quality / TVOC history", "TVOC")
+smooth_line_chart(air_chart_df, "timestamp", "air_quality", "", "TVOC")
 
 with st.expander("📋 View raw BigQuery data"):
     st.dataframe(df, use_container_width=True)

@@ -1,25 +1,25 @@
 #Diccionary for plant profiles.Using typical home-plants. 
 plant_profiles = { 
     "general": { #Default profile for general advices. 
-        "name": "General plant",
+        "name": "general plant",
         "humidity_min": 40,
         "humidity_max": 70,
         "watering_frequency": "medium"
     },
     "succulent": { #Profile for desert plant. 
-        "name": "Succulent",
+        "name": "succulent",
         "humidity_min": 30,
         "humidity_max": 50,
         "watering_frequency": "low"
     },
     "tropical": { #Profile for tropical plant. 
-        "name": "Tropical plant",
+        "name": "tropical plant",
         "humidity_min": 55,
         "humidity_max": 80,
         "watering_frequency": "high"
     },
     "herbs": { #Profile for herbs: albahaca, perejil, etc. 
-        "name": "Herbs",
+        "name": "herbs",
         "humidity_min": 40,
         "humidity_max": 60,
         "watering_frequency": "medium"
