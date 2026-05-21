@@ -1,212 +1,117 @@
-# tlalli-M5Stack Plants Monitoring System 
+# tlalli-M5Stack Plant Monitoring System
 
-Motivation :  I love plants. 
+## Introduction
 
-Introduction 
+tlalli is a smart assistant designed to help users monitor environmental conditions relevant to plant care.
 
-tlalli is a cloud-based system designed to help users monitor environmental conditions relevant to plant care. 
-
-The project uses an M5Stack device and sensors to collect indoor data such as temperature, humidity, air quality, and motion, while also retrieving outdoor weather information. 
-
-Data is stored in Google BigQuery and visualized both on the device and in a Streamlit cloud dashboard. Based on these conditions, the system provides watering recommendations and useful alerts.
-
-Objectives: 
-
-* Monitor indoor enviromental conditions. 
-* Monitor weather data from OpenWeather 
-
-
-#EDIT E¿NEXT: 
-
-# tlalli — Smart Plant Recommender IoT System
-
-## Overview
-
-Tlalli is an IoT-based smart plant recommender system designed with M5Stack Core2, environmental sensors, Google Cloud, and AI-powered recommendations.
-
-The project monitors:
-
-* Indoor temperature
-* Indoor humidity
-* Air quality
-* Outdoor weather conditions
-* Forecast information
-* Presence detection
-
-Tlalli provides:
-
-* Plant watering recommendations
-* Humidity condition alerts
-* AI contextual assistant
-* Voice announcements
-* Historical cloud dashboard
-* Real-time environmental monitoring
-
-The project combines edge computing on the M5Stack device with cloud-based analytics and AI services.
+The project uses an M5Stack device running UIFlow 1.0 and equipped with multiple sensors to collect indoor environmental data such as temperature, humidity, air quality, and motion detection, while also retrieving outdoor weather information through external APIs. These metrics are used to generate intelligent recommendations related to watering schedules, humidity conditions, and other useful plant-care alerts.
+This project is especially relevant for people living in places with constantly changing weather conditions, where simply following a fixed watering frequency may not be sufficient to properly maintain healthy plants. Additionally, tlalli can serve as an example project for people interested in IoT systems and cloud-connected devices, particularly M5Stack-based applications integrating sensors, cloud services, APIs, and interactive dashboards.
 
 ---
 
-# Features
+# Repository Structure
 
-## Plant Recommender
+## 1. App
 
-* Context-aware watering recommendations
-* Humidity condition monitoring
-* Plant profiles:
+Contains all files related to the Streamlit dashboard application.
 
-  * General plant
-  * Succulent
-  * Tropical plant
-  * Herbs
+- `images/`
+  - Icons and dashboard components.
 
-## Cloud Integration
+- `Dockerfile`
+  - Docker configuration for the Streamlit application
 
-* Google Cloud Run backend
-* BigQuery historical storage
-* Streamlit cloud dashboard
-
-## Weather Monitoring
-
-* OpenWeather API integration
-* Current weather conditions
-* 5-day forecast
-* Weather icons
-* Wind speed monitoring
-
-## AI Features
-
-* AI assistant using Gemini
-* Context-aware environmental questions
-* Voice recommendations
-* Presence-based announcements
-
-## Voice System
-
-* Google Cloud Text-to-Speech
-* Automatic recommendations on motion detection
-* Announcement cooldown system (max once every hour)
-
-## Dashboard
-
-* Historical graphs
-* Real-time sensor monitoring
-* Air quality status
-* Plant-specific recommendations
-* Weather visualization
-
-## Device Features
-
-* WiFi auto reconnect
-* Sync latest cloud values on boot
-* Local humidity alerts
-* Presence detection
-* Offline-safe cached values
+- `app.py`
+  - Main Streamlit dashboard application
 
 ---
 
-# Architecture
+## 2. Backend
 
-## Components
+Contains all files related to the Flask backend and cloud services.
 
-### M5Stack Core2
+- `main.py`
+  - Main Flask API endpoints
 
-Handles:
+- `llm.py`
+  - Gemini API and AI-related functions
 
-* Sensor readings
-* UI rendering
-* Motion detection
-* Voice playback
-* Sending data to cloud
+- `plants.py`
+  - Plant profiles and recommendation logic
 
-### Flask Backend
-
-Handles:
-
-* API endpoints
-* BigQuery operations
-* Weather API requests
-* AI interactions
-* Text-to-speech generation
-
-### Streamlit Dashboard
-
-Handles:
-
-* Historical data visualization
-* User interaction
-* AI assistant UI
-* Plant recommendation display
-
-### Google BigQuery
-
-Stores:
-
-* Sensor history
-* Weather history
-* Air quality history
-* Recommendation history
-* Detection events
+- `Dockerfile`
+  - Docker configuration for the backend service
 
 ---
 
-# Tech Stack
+## 3. M5Stack
 
-## Hardware
+Contains all files related to the M5Stack Core2 device.
 
-* M5Stack Core2
-* ENV III sensor
-* TVOC sensor
-* PIR sensor
+- `main.py`
+  - Device interface and sensor logic
 
-## Cloud
-
-* Google Cloud Run
-* Google BigQuery
-* Google Cloud Text-to-Speech
-
-## APIs
-
-* OpenWeather API
-* Gemini API
-
-## Frontend
-
-* Streamlit
-
-## Backend
-
-* Flask
-
-## Languages
-
-* Python
-* MicroPython
+- `images/`
+  - Icons used on the device interface
 
 ---
 
-# Project Structure
+# Architecture 
+## Hardware Components
 
-```text
-project/
-│
-├── backend/
-│   ├── main.py
-│   ├── llm.py
-│   ├── plants.py
-│   ├── requirements.txt
-│   └── Dockerfile
-│
-├── streamlit/
-│   ├── app.py
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   └── images/
-│
-├── m5stack/
-│   └── main.py
-│
-└── README.md
-```
+* **M5Stack Core2**
+  * Main IoT device and user interface
+
+* **TVOC and eCO2 Sensor**
+  * Indoor air-quality monitoring: For the purposes of this project, the system focuses on the detection of total volatile organic compounds (TVOCs).
+
+* **ENV III Sensor**
+  * Indoor temperature monitoring
+  * Indoor humidity monitoring
+
+* **PIR Motion Sensor**
+  * Presence detection
+  * Triggering voice announcements and recommendations
+
+## Software Components
+
+### Backend
+
+* **Flask**
+  * Backend development
+  * Communication between the IoT device, dashboard, and cloud services
+
+* **Docker**
+  * Containerization of backend and dashboard services
+
+* **BigQuery**
+  * Environmental data storage
+  * Historical data display
+
+* **Google Cloud Run**
+  * Deployment of the Flask backend
+  * Deployment of the Streamlit dashboard
+
+### Frontend
+
+* **Streamlit**
+  * Web dashboard
+  * Historical charts and recommendations
+  * AI interaction through “Ask tlalli”
+
+### External APIs and AI Services
+
+* **OpenWeather API**
+  * Current outdoor weather conditions
+  * Weather forecasts
+
+* **Gemini API**
+  * Smart plant-care recommendations
+  * AI-powered interactions
+
+* **Google Text-to-Speech Services**
+  * Voice announcements
+  * Audio environmental recommendations
 
 ---
 
@@ -219,17 +124,35 @@ git clone <your-repository-url>
 cd <repository>
 ```
 
----
+## 2. Docker Build and Deployment
 
-# Backend Deployment (Cloud Run)
+Both the Flask backend and the Streamlit dashboard are containerized using Docker and deployed with Google Cloud Run.
 
-## Navigate to backend folder
+## 3. Backend Deployment (Cloud Run)
+
+### Navigate to backend folder
 
 ```bash
-cd backend
+cd Backend
+```
+### Required Environment Variables
+
+Create a `.env` file:
+
+```env
+project_id=YOUR_PROJECT_ID
+hashpass=YOUR_HASH_PASSWORD
+bq_dataset=records
+table=app
+openweather_api_key=YOUR_API_KEY
+weather_city=
+weather_country=
+GOOGLE_APPLICATION_CREDENTIALS=YOUR_CREDENTIALS_PATH
 ```
 
-## Deploy backend
+**Note:** You can use hashlib library to create the hashed password. 
+
+### Deploy backend
 
 ```bash
 gcloud run deploy backend-tlalli \
@@ -237,48 +160,15 @@ gcloud run deploy backend-tlalli \
   --region europe-west6 \
   --allow-unauthenticated
 ```
+## 4. Streamlit Deployment (Cloud Run)
 
-## Required Environment Variables
-
-Create a `.env` file:
-
-```env
-project_id=YOUR_PROJECT_ID
-hashpass=YOUR_HASH
-bq_dataset=records
-table=app
-openweather_api_key=YOUR_API_KEY
-weather_city=Lausanne
-weather_country=CH
-GOOGLE_APPLICATION_CREDENTIALS=YOUR_CREDENTIALS_PATH
-```
-
----
-
-# Streamlit Deployment (Cloud Run)
-
-## Navigate to streamlit folder
+### Navigate to streamlit folder
 
 ```bash
-cd streamlit
+cd App
 ```
 
-## Dockerfile
-
-```dockerfile
-FROM python:3.11-slim
-
-WORKDIR /app
-
-COPY requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY . .
-
-CMD streamlit run app.py --server.port=$PORT --server.address=0.0.0.0
-```
-
-## Deploy Streamlit
+### Deploy Streamlit
 
 ```bash
 gcloud run deploy app-tlalli \
@@ -287,23 +177,73 @@ gcloud run deploy app-tlalli \
   --allow-unauthenticated
 ```
 
----
-
-# M5Stack Deployment
+## 5. M5Stack Deployment
 
 ## Requirements
 
 * UIFlow
-* M5Burner
 
 ## Steps
 
-1. Flash UIFlow firmware to M5Stack Core2.
-2. Upload `main.py`.
-3. Upload weather icon assets.
-4. Configure WiFi.
-5. Run the device.
+1. Upload UIFlow firmware to M5Stack Core2 or directly in https://flow.m5stack.com/ select UIFlow1.0
+2. Configure the devices: Select Core2 and add the corresponding sensors. 
+3. Upload `main.py`.
+4. Upload weather icon assets.
+5. Configure WiFi.
+6. Run the device.
 
+**Note:** Please make sure the sensors are connected to the correct ports.  You can verify the port configuration in the `main.py` file inside the `M5Stack` folder.
+
+```bash
+env3_0 = unit.get(unit.ENV3, unit.PORTC)
+pir_0 = unit.get(unit.PIR, unit.PORTB)
+tvoc_0 = unit.get(unit.TVOC, unit.PORTA)
+``` 
+# How to build and push a Docker Image
+
+When deploying with `gcloud run deploy --source .`, Google Cloud automatically builds and deploys the container image. Manual `docker build` and `docker push` commands are not required. If you want to control the Docker image yourself, use the following commands:
+
+```bash
+docker build -t gcr.io/PROJECT_ID/tlalli-app:latest .
+``` 
+
+Push the image to Google Container Registry (GCR):
+
+```bash
+docker push gcr.io/PROJECT_ID/tlalli-app:latest
+```
+
+Then deploy the image:
+
+``` bash
+gcloud run deploy tlalli-service \
+  --image gcr.io/my-project/tlalli-app:latest \
+  --platform managed \
+  --region us-central1
+```
+
+Where:
+
+* gcr.io is the Google Container Registry (GCR).
+* PROJECT_ID is your Google Cloud project ID.
+* tlalli-app is the name of the Docker image.
+* latest is the image tag.
+
+**Note for beginners** 
+
+The image name and command structure depend on the container registry you are using to build and store the image.
+Google currently recommends using Artifact Registry instead of Google Container Registry (GCR) for newer projects. Artifact Registry uses a newer format such as:
+
+```bash
+us-central1-docker.pkg.dev/PROJECT_ID/REPOSITORY_NAME/tlalli-app:latest
+
+``` 
+If you use Docker Hub instead of GCR, the image name format is usually:
+ 
+```bash 
+docker build -t DOCKER_USERNAME/tlalli-app:latest .
+docker push DOCKER_USERNAME/tlalli-app:latest
+```
 ---
 
 # API Endpoints
@@ -322,20 +262,6 @@ gcloud run deploy app-tlalli \
 | `/plant-advice`     | Plant humidity advice             |
 | `/send-to-bigquery` | Store sensor data                 |
 | `/get-history`      | Historical records                |
-
----
-
-# Plant Recommendation Logic
-
-The recommendation system combines:
-
-* Indoor humidity
-* Outdoor temperature
-* Wind speed
-* Current weather
-* Forecast conditions
-
-Humidity conditions are adjusted depending on the selected plant profile.
 
 ---
 
@@ -377,24 +303,7 @@ The Streamlit dashboard includes:
 
 ---
 
-# Screenshots
-
-Add screenshots here:
-
-* Dashboard
-* M5Stack interface
-* Forecast graphs
-* Voice recommendation UI
-
----
-
-# Demo Video
-
-Include your demo video link here.
-
----
-
-# Future Improvements
+# How others can improve this project 
 
 * Watering history tracking
 * Better mobile responsiveness
@@ -402,6 +311,7 @@ Include your demo video link here.
 * Offline local caching
 * Multi-device support
 * Sensor calibration tools
+* Include Earth Moisture Sensor 
 
 ---
 
@@ -416,6 +326,25 @@ Alejandra Citlalli Pacheco
 This project was created for educational purposes.
 
 
-url 
+# URL to app-tlalli
 
 https://app-tlalli-667397382920.europe-west6.run.app/
+
+# YouTube presentation 
+
+https://www.youtube.com/watch?v=wQ95jiKTjNw
+
+# Streamlit Dashboard
+
+
+<p align="center">
+  <img src="images/image.png" width="700">
+</p>
+
+<p align="center">
+  <img src="images/image(1).png" width="700">
+</p>
+
+<p align="center">
+  <img src="images/image(2).png" width="700">
+</p>
