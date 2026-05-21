@@ -1,10 +1,11 @@
-import streamlit as st
-import pandas as pd
-import requests
-import base64
-from pathlib import Path
-import plotly.graph_objects as go
+import streamlit as st #create interfaz web
+import pandas as pd #manage dataframes and data manipulation
+import requests #make API calls 
+import base64 # handle base64 encoding for images and audio to display in the app
+from pathlib import Path # handle image paths
+import plotly.graph_objects as go # create interactive charts
 
+#Endpoints url's
 HISTORY_URL = "https://backend-667397382920.europe-west6.run.app/get-history"
 WEATHER_URL = "https://backend-667397382920.europe-west6.run.app/weather"
 FORECAST_URL = "https://backend-667397382920.europe-west6.run.app/forecast"
@@ -13,95 +14,150 @@ ASK_DATA_URL = "https://backend-667397382920.europe-west6.run.app/ask-data"
 TLALLI_VOICE_URL = "https://backend-667397382920.europe-west6.run.app/announcement"
 PLANT_ADVICE_URL = "https://backend-667397382920.europe-west6.run.app/plant-advice"
 
+
+st.set_page_config( #Configure Streamlit page
+    page_title="tlalli-M5stack",
+    page_icon="🌱",
+    layout="wide"
+)
+
+#Define custom CSS styles for the dashboard
 st.markdown("""
 <style>
 .stApp {
-    background: #000000;
+    background:
+        radial-gradient(circle at top left, rgba(217,70,168,0.18), transparent 28%),
+        radial-gradient(circle at top right, rgba(34,197,94,0.12), transparent 24%),
+        #000000;
 }
 
 [data-testid="stAppViewContainer"] {
-    background: #000000;
+    background: transparent;
 }
 
 [data-testid="stHeader"] {
     background: rgba(0, 0, 0, 0);
 }
 
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1280px;
+}
+
 h1, h2, h3, p, label, span {
     color: #f5f5f5 !important;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
 }
 
 .main-title {
     font-size: 46px;
-    font-weight: 900;
+    font-weight: 950;
     color: #f5f5f5 !important;
     margin-bottom: 0;
-    letter-spacing: -1px;
+    letter-spacing: -1.5px;
+    line-height: 1.05;
 }
 
 .subtitle {
+    font-size: 16px;
+    color: #d4d4d8 !important;
+    margin-top: 8px;
+    margin-bottom: 22px;
+    max-width: 760px;
+    line-height: 1.55;
+}
+
+.section-title {
     font-size: 18px;
-    color: #c7c7cc !important;
-    margin-top: 0;
+    font-weight: 800;
+    color: #f5f5f5 !important;
+    margin-top: 10px;
+    margin-bottom: 14px;
 }
 
 .card {
-    background: #f2cfe3;
-    padding: 22px;
-    border-radius: 22px;
-    box-shadow: 0 0 20px rgba(255,79,195,0.12);
-    border: 2px solid #ff4fc3;
-    height: 180px;
+    background: linear-gradient(145deg, #f7d8e9, #efc4dc);
+    padding: 16px;
+    border-radius: 20px;
+    box-shadow: 0 16px 36px rgba(255,79,195,0.10);
+    border: 1.5px solid rgba(255,79,195,0.70);
+    height: 150px;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 42px rgba(255,79,195,0.16);
 }
 
 .recommendation-card {
-    background: #dff5e8;
-    padding: 34px;
-    border-radius: 28px;
-    border: 2px solid #4ade80;
-    box-shadow: 0 0 18px rgba(74,222,128,0.14);
+    background: linear-gradient(145deg, #e7f8ee, #c9f2d8);
+    padding: 24px;
+    border-radius: 22px;
+    border: 1.5px solid rgba(74,222,128,0.85);
+    box-shadow: 0 16px 38px rgba(74,222,128,0.13);
 }
+
 .metric-card {
     align-items: center;
     text-align: center;
 }
 
 .metric-icon {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
     object-fit: contain;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
 .metric-title {
-    font-size: 14px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
     color: #4b3f4f !important;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
     text-align: center;
+    font-weight: 700;
 }
 
 .metric-value {
-    font-size: 34px;
-    font-weight: 900;
+    font-size: 26px;
+    font-weight: 950;
     color: #d946a8 !important;
     text-align: center;
+    line-height: 1.05;
 }
 
 .small-text {
-    font-size: 14px;
+    font-size: 12px;
     color: #4b3f4f !important;
     margin: 0;
     text-align: center;
+    line-height: 1.45;
+}
+
+.plant-meta {
+    opacity: 0.95;
+    font-size: 14px;
+    color: #111111 !important;
+    text-align: center;
+    line-height: 1.55;
+}
+
+.plant-meta span {
+    color: #111111 !important;
+    font-weight: 800;
 }
 
 .weather-icon {
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     object-fit: contain;
     margin: 8px auto;
     display: block;
@@ -110,44 +166,45 @@ h1, h2, h3, p, label, span {
 .forecast-card {
     text-align: center;
     align-items: center;
-    min-height: 250px;
-    padding: 18px;
+    min-height: 200px;
+    padding: 14px;
     justify-content: space-evenly;
 }
 
 .forecast-card .weather-icon {
-    width: 48px;
-    height: 48px;
+    width: 42px;
+    height: 42px;
 }
 
 .active-forecast {
-    border: 2px solid #22c55e;
-    background: #dff5e8;
-    box-shadow: 0 0 20px rgba(34,197,94,0.18);
+    border: 1.5px solid rgba(74,222,128,0.95);
+    background: linear-gradient(145deg, #e7f8ee, #c9f2d8);
+    box-shadow: 0 16px 38px rgba(74,222,128,0.16);
 }
 
 .compact-recommendation {
-    min-height: 120px;
-    padding: 18px;
+    min-height: 200px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
     justify-content: center;
 }
 
 .compact-recommendation .metric-value {
-    font-size: 28px;
+    font-size: 24px;
 }
 
 .compact-recommendation p {
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.55;
 }
 
 .voice-card {
-    padding: 22px;
+    padding: 24px;
     height: auto;
     background: #111111;
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.10);
+    box-shadow: 0 14px 34px rgba(0,0,0,0.35);
 }
 
 .voice-card .small-text {
@@ -161,24 +218,24 @@ h1, h2, h3, p, label, span {
 
 .metric-pink {
     color: #d946a8 !important;
-    font-weight: 900;
+    font-weight: 950;
 }
 
 .good {
-    color: #16a34a !important;
+    color: #15803d !important;
 }
 
 .normal {
-    color: #4b3f4f !important;
+    color: #111111 !important;
 }
 
 .bad {
-    color: #dc2626 !important;
+    color: #b91c1c !important;
 }
 
 div[data-testid="stSidebar"] {
-    background: #000000;
-    border-right: 1px solid rgba(255,255,255,0.06);
+    background: rgba(0,0,0,0.92);
+    border-right: 1px solid rgba(255,255,255,0.08);
 }
 
 div[data-testid="stSidebar"] * {
@@ -186,15 +243,32 @@ div[data-testid="stSidebar"] * {
 }
 
 .stButton > button {
-    background: #111111;
+    width: 100%;
+    background: linear-gradient(135deg, #111111, #191919);
     color: #f5f5f5;
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 14px;
+    padding: 0.65rem 1rem;
+    font-weight: 700;
 }
 
 .stButton > button:hover {
     border: 1px solid #d946a8;
     color: #d946a8;
+    box-shadow: 0 0 18px rgba(217,70,168,0.18);
+}
+
+[data-testid="stChatMessage"] {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 18px;
+    padding: 12px;
+}
+
+[data-testid="stExpander"] {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 18px;
 }
 
 hr {
@@ -203,8 +277,9 @@ hr {
 </style>
 """, unsafe_allow_html=True)
 
+# Title and subtitle
 st.markdown(
-    '<h1 class="main-title">  tlalli-M5stack </h1>',
+    '<h1 class="main-title">tlalli-M5stack</h1>',
     unsafe_allow_html=True
 )
 
@@ -213,13 +288,14 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-limit = st.sidebar.slider("Records to load", 10, 500, 100)
+#Sidebar controls
+limit = st.sidebar.slider("Records to load", 10, 500, 100) 
 
 @st.cache_data(ttl=30)
-def load_history(limit):
-    response = requests.get(HISTORY_URL, params={"limit": limit})
+def load_history(limit): #Load historical sensor data from the backend API with caching for 30 seconds
+    response = requests.get(HISTORY_URL, params={"limit": limit}) #request to the backend
 
-    if response.status_code != 200:
+    if response.status_code != 200: #Check if the response is successful.If anything but 200, show error message. 
         st.error("Backend error")
         st.code(response.text)
         return pd.DataFrame()
@@ -230,40 +306,88 @@ def load_history(limit):
         st.error(result.get("message", "Unknown backend error"))
         return pd.DataFrame()
 
-    return pd.DataFrame(result["data"])
+    return pd.DataFrame(result["data"]) #Return a dataframe with the data from the json response. 
 
+@st.cache_data(ttl=300)  # Cache for 5 minutes
+def load_weather():  # Load current weather data
 
-@st.cache_data(ttl=300)
-def load_weather():
     try:
-        response = requests.get(WEATHER_URL)
+        response = requests.get(WEATHER_URL,timeout=10)
+
+        response.raise_for_status()
         result = response.json()
 
         if result.get("status") == "success":
             return result.get("data", {})
-    except:
-        pass
+
+        st.warning(result.get("message","Weather service returned an unknown error.")) #warning is a fun
+
+    except requests.exceptions.Timeout:
+        st.warning("Weather request timed out.")
+
+    except requests.exceptions.ConnectionError:
+        st.warning("Could not connect to weather service.")
+
+    except requests.exceptions.HTTPError as e:
+        st.warning(f"Weather HTTP error: {e}")
+
+    except Exception as e:
+        st.warning(f"Unexpected weather error: {e}")
 
     return {}
 
+@st.cache_data(ttl=300)  # Cache forecast data for 5 minutes
+def load_forecast():  # Load weather forecast data
 
-@st.cache_data(ttl=300)
-def load_forecast():
     try:
-        response = requests.get(FORECAST_URL)
+        # Send request to forecast endpoint
+        response = requests.get(FORECAST_URL, timeout=10)
+
+        # Raise exception for HTTP errors (404, 500, etc.)
+        response.raise_for_status()
+
+        # Convert response to JSON
         result = response.json()
 
+        # Validate backend response
         if result.get("status") == "success":
             return result.get("data", [])
-    except:
-        pass
 
+        # Display backend message if available
+        st.warning(result.get("message","Forecast service returned an unknown error."))
+
+    # Request took too long
+    except requests.exceptions.Timeout:
+        st.warning("Forecast request timed out.")
+
+    # Could not connect to backend
+    except requests.exceptions.ConnectionError:
+        st.warning("Could not connect to forecast service.")
+
+    # HTTP error from server
+    except requests.exceptions.HTTPError as e:
+        st.warning(f"Forecast HTTP error: {e}")
+
+    # Any other unexpected error
+    except Exception as e:
+        st.warning(f"Unexpected forecast error: {e}")
+
+    # Return empty list if forecast cannot be loaded
     return []
 
 
-@st.cache_data(ttl=60)
-def load_recommendation(indoor_h, outdoor_t, wind_speed, weather_main, forecast_main):
+@st.cache_data(ttl=60)  # Cache recommendation data for 1 minute
+def load_recommendation(
+    indoor_h,
+    outdoor_t,
+    wind_speed,
+    weather_main,
+    forecast_main
+):
+    # Load smart watering recommendation from backend
+
     try:
+        # Send environmental data to recommendation endpoint
         response = requests.get(
             RECOMMENDATION_URL,
             params={
@@ -272,38 +396,91 @@ def load_recommendation(indoor_h, outdoor_t, wind_speed, weather_main, forecast_
                 "wind_speed": wind_speed,
                 "weather_main": weather_main,
                 "forecast_main": forecast_main
-            }
+            },
+            timeout=10
         )
 
+        # Raise exception for HTTP errors
+        response.raise_for_status()
+
+        # Convert response to JSON
         result = response.json()
 
+        # Validate successful backend response
         if result.get("status") == "success":
             return result
 
-    except:
-        pass
+        # Display backend error message if available
+        st.warning(result.get("message","Recommendation service returned an unknown error."))
 
+    # Request timeout
+    except requests.exceptions.Timeout:
+        st.warning("Recommendation request timed out.")
+
+    # Could not connect to backend
+    except requests.exceptions.ConnectionError:
+        st.warning("Could not connect to recommendation service.")
+
+    # HTTP server error
+    except requests.exceptions.HTTPError as e:
+        st.warning(f"Recommendation HTTP error: {e}")
+
+    # Any unexpected error
+    except Exception as e:
+        st.warning(f"Unexpected recommendation error: {e}")
+
+    # Fallback response if service fails
     return {
         "recommendation": "TRY LATER",
         "reason": "Recommendation service unavailable."
     }
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=60)  # Cache plant advice for 1 minute
 def load_plant_advice(plant_profile):
+    # Load plant-profile recommendation from backend
+
     try:
+        # Send selected plant profile to backend
         response = requests.get(
             PLANT_ADVICE_URL,
-            params={"plant_profile": plant_profile}
-        )
+            params={"plant_profile": plant_profile},
+            timeout=10)
 
+        # Raise exception for HTTP errors
+        response.raise_for_status()
+
+        # Convert response to JSON
         result = response.json()
 
+        # Validate successful backend response
         if result.get("status") == "success":
             return result
 
-    except:
-        pass
+        # Display backend message if available
+        st.warning(
+            result.get(
+                "message",
+                "Plant advice service returned an unknown error."
+            )
+        )
 
+    # Request timeout
+    except requests.exceptions.Timeout:
+        st.warning("Plant advice request timed out.")
+
+    # Could not connect to backend
+    except requests.exceptions.ConnectionError:
+        st.warning("Could not connect to plant advice service.")
+
+    # HTTP server error
+    except requests.exceptions.HTTPError as e:
+        st.warning(f"Plant advice HTTP error: {e}")
+
+    # Any unexpected error
+    except Exception as e:
+        st.warning(f"Unexpected plant advice error: {e}")
+
+    # Fallback response if service fails
     return {
         "plant_name": "General plant",
         "watering_frequency": "--",
@@ -312,6 +489,8 @@ def load_plant_advice(plant_profile):
         "level": "warning"
     }
 
+
+#Air quality status
 def air_status(value):
     try:
         value = float(value)
@@ -339,11 +518,13 @@ def air_quality_class(status):
         return "bad"
     else:
         return "normal"
-    
 
+#Icon functions
+
+#Get weather icon url from openweathermap based on the icon code provided by the backend.
 def openweather_icon_url(code):
     code = str(code)
-    return f"https://rodrigokamada.github.io/openweathermap/images/{code}_t.png"
+    return f"https://rodrigokamada.github.io/openweathermap/images/{code}_t.png" #use a custom of set icons from github as suggested. 
 
 
 def icon_img(code, size=42):
@@ -394,13 +575,14 @@ def forecast_card(date_text, icon_html, temp, desc, extra="", active=False):
     )
 
 
-# LLM functions 
+def vertical_space(height):
+    st.markdown(f"<div style='height:{height}px'></div>", unsafe_allow_html=True)
+
+
+#AI and TTS functions
 def ask_tlalli(question):
     try:
-        response = requests.get(
-            ASK_DATA_URL,
-            params={"question": question}
-        )
+        response = requests.get(ASK_DATA_URL,params={"question": question})
 
         result = response.json()
 
@@ -420,7 +602,7 @@ def ask_tlalli(question):
     except:
         return "Could not connect to tlalli AI."
 
-#TTS load function 
+
 def load_tlalli_voice():
     try:
         response = requests.get(
@@ -437,9 +619,6 @@ def load_tlalli_voice():
 
         if "429" in message or "RESOURCE_EXHAUSTED" in message or "quota" in message:
             message = "tlalli voice reached its daily request limit. Please try again later."
-
-        if "503" in message or "UNAVAILABLE" in message:
-            message = "tlalli voice is busy right now. Please try again in a moment."
 
         if "503" in message or "UNAVAILABLE" in message:
             message = "tlalli voice is busy right now. Please try again in a moment."
@@ -461,6 +640,7 @@ def load_tlalli_voice():
             "audio_base64": None
         }
 
+
 def clean_message(message):
     return (
         str(message)
@@ -474,8 +654,8 @@ def clean_message(message):
         .strip()
     )
 
-#Graphics 
 
+#Style chart 
 def smooth_line_chart(data, x_col, y_col, title, y_title):
     fig = go.Figure()
 
@@ -498,9 +678,9 @@ def smooth_line_chart(data, x_col, y_col, title, y_title):
 
     fig.update_layout(
         title=title,
-        height=320,
+        height=340,
         paper_bgcolor="#000000",
-        plot_bgcolor="#000000",
+        plot_bgcolor="#050505",
         font=dict(color="#f5f5f5"),
         margin=dict(l=20, r=20, t=55, b=20),
         xaxis=dict(
@@ -511,7 +691,7 @@ def smooth_line_chart(data, x_col, y_col, title, y_title):
         yaxis=dict(
             title=y_title,
             showgrid=True,
-            gridcolor="rgba(255,255,255,0.04)",
+            gridcolor="rgba(255,255,255,0.06)",
             zeroline=False,
             color="#c7c7cc"
         )
@@ -519,8 +699,8 @@ def smooth_line_chart(data, x_col, y_col, title, y_title):
 
     st.plotly_chart(fig, use_container_width=True)
 
-#Load data    
 
+#Load data from backend APIs
 df = load_history(limit)
 weather = load_weather()
 forecast = load_forecast()
@@ -540,6 +720,7 @@ df = df.dropna(subset=["timestamp"])
 df = df.sort_values("timestamp")
 df = df.tail(100)
 
+#get the last record to display current conditions and recommendation
 latest = df.iloc[-1]
 
 temperature = latest.get("indoor_t", 0)
@@ -571,7 +752,6 @@ rec_result = load_recommendation(
 recommendation = rec_result.get("recommendation", "NO DATA")
 reason = rec_result.get("reason", "No reason available.")
 
-#
 plant_profile = st.sidebar.selectbox(
     "Plant profile",
     ["general", "succulent", "tropical", "herbs"]
@@ -583,8 +763,6 @@ plant_advice_class = "good"
 
 if plant_advice_result.get("level") == "warning":
     plant_advice_class = "bad"
-
-#
 if recommendation in ["NO WATER", "LESS WATER"]:
     recommendation_class = "bad"
 elif recommendation in ["WATER NOW", "WATER MORE"]:
@@ -595,66 +773,43 @@ else:
     recommendation_class = "normal"
 
 
+#Dashboard left 
+
 top_left, top_right = st.columns([0.85, 1.15])
 
 with top_left:
-
+    st.markdown('<div class="section-title">Plant care advice</div>', unsafe_allow_html=True)
 
     plant_html = (
         f'<div class="recommendation-card compact-recommendation">'
-        
-        f'<div class="metric-title">'
-        f'</div>'
-
         f'<div style="height:10px"></div>'
-
         f'<div class="metric-value {plant_advice_class}">'
         f'{plant_advice_result.get("humidity_status", "NO DATA")}'
         f'</div>'
-
         f'<div style="height:16px"></div>'
-
-        f'<div class="small-text" '
-        f'style="font-size:16px; line-height:1.6;">'
+        f'<div class="small-text" style="font-size:16px; line-height:1.6; color:#111111 !important;">'
         f'{plant_advice_result.get("advice", "No advice available.")}'
         f'</div>'
-
         f'<div style="height:18px"></div>'
-
-        f'<div class="small-text" '
-        f'style="opacity:0.8; font-size:14px;">'
-        f'Plant type: '
-        f'</span>'
-        f'{plant_advice_result.get("plant_name", "Plant profile")}'
-        f'</span>'
+        f'<div class="plant-meta">Plant type: '
+        f'<span>{plant_advice_result.get("plant_name", "Plant profile")}</span>'
         f'</div>'
-
-        f'<div class="small-text" '
-        f'style="opacity:0.8; font-size:14px;">'
-        f'Watering frequency: '
-        f'</span>'
-        f'{plant_advice_result.get("watering_frequency", "--")}'
-        f'</span>'
+        f'<div class="plant-meta">Watering frequency: '
+        f'<span>{plant_advice_result.get("watering_frequency", "--")}</span>'
         f'</div>'
-
-        f'<div class="small-text" '
-        f'style="opacity:0.8; font-size:14px;">'
-        f'Current recommendation: '
-        f'</span>'
-        f'{recommendation}'
-        f'</span>'
+        f'<div class="plant-meta">Current recommendation: '
+        f'<span>{recommendation}</span>'
         f'</div>'
-
         f'</div>'
     )
+
     st.markdown(plant_html, unsafe_allow_html=True)
 
-    st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
+    vertical_space(14)
 
-    st.subheader("🔊")
+    st.markdown('<div class="section-title">Voice recommendation</div>', unsafe_allow_html=True)
 
-    if st.button("Play tlalli's voice"):
-
+    if st.button(" 🔊 "):
         voice_result = load_tlalli_voice()
 
         voice_message = clean_message(
@@ -701,7 +856,7 @@ with top_right:
             unsafe_allow_html=True
         )
 
-    st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
+    vertical_space(18)
 
     metric_row_2_col_1, metric_row_2_col_2 = st.columns(2)
 
@@ -728,7 +883,9 @@ with top_right:
             unsafe_allow_html=True
         )
 
-st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
+vertical_space(18)
+
+#Forcast cards 
 
 if len(forecast) > 0:
     forecast_df = pd.DataFrame(forecast)
@@ -743,7 +900,7 @@ if len(forecast) > 0:
         forecast_df["date"] = forecast_df["datetime"].dt.date
         forecast_df["hour"] = forecast_df["datetime"].dt.strftime("%H:%M")
 
-        st.subheader("🌦 5-day weather forecast")
+        st.markdown('<div class="section-title">🌦 5-day weather forecast</div>', unsafe_allow_html=True)
 
         daily_rows = []
 
@@ -789,7 +946,7 @@ if len(forecast) > 0:
                         unsafe_allow_html=True
                     )
 
-        st.subheader("🌦 Today's 24h forecast")
+        st.markdown('<div class="section-title">🌦 Today\'s 24h forecast</div>', unsafe_allow_html=True)
 
         today = forecast_df["date"].min()
         today_forecast = forecast_df[forecast_df["date"] == today].copy()
@@ -817,21 +974,24 @@ if len(forecast) > 0:
 
 st.divider()
 
+
+#Historical data
+
 chart_df = df.set_index("timestamp")
 
 left_chart, right_chart = st.columns(2)
 
 with left_chart:
-    st.subheader(" 🌡 Indoor temperature")
+    st.markdown('<div class="section-title">🌡 Indoor temperature</div>', unsafe_allow_html=True)
     temp_chart_df = df[["timestamp", "indoor_t"]].copy()
     smooth_line_chart(temp_chart_df, "timestamp", "indoor_t", "", "°C")
 
 with right_chart:
-    st.subheader("💧 Indoor humidity")
+    st.markdown('<div class="section-title">💧 Indoor humidity</div>', unsafe_allow_html=True)
     humidity_chart_df = df[["timestamp", "indoor_h"]].copy()
     smooth_line_chart(humidity_chart_df, "timestamp", "indoor_h", "", "%")
 
-st.subheader("🌫 Air quality / TVOC history")
+st.markdown('<div class="section-title">🌫 Air quality / TVOC history</div>', unsafe_allow_html=True)
 air_chart_df = df[["timestamp", "air_quality"]].copy()
 smooth_line_chart(air_chart_df, "timestamp", "air_quality", "", "TVOC")
 
@@ -840,14 +1000,14 @@ with st.expander("📋 View raw BigQuery data"):
 
 st.divider()
 
-st.subheader("💬 Ask tlalli")
 
-question = st.chat_input(
-    "Ask about your plant, humidity, temperature, or weather..."
-)
+#Chat Ask tlalli
+
+st.markdown('<div class="section-title">💬 Ask tlalli</div>', unsafe_allow_html=True)
+
+question = st.chat_input("Ask about your plant, humidity, temperature, or weather...") #Function from streamlit to create a chat input box. When the user submits a question, it will be stored in the variable "question".
 
 if question:
-
     with st.chat_message("user"):
         st.write(question)
 
