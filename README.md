@@ -23,6 +23,9 @@ Contains all files related to the Streamlit dashboard application.
 
 - `app.py`
   - Main Streamlit dashboard application
+    
+ - `requirements.txt`
+   - Pip dependencies
 
 ---
 
@@ -41,6 +44,9 @@ Contains all files related to the Flask backend and cloud services.
 
 - `Dockerfile`
   - Docker configuration for the backend service
+    
+ - `requirements.txt`
+   - Pip dependencies
 
 ---
 
@@ -120,8 +126,8 @@ Contains all files related to the M5Stack Core2 device.
 ## 1. Clone Repository
 
 ```bash
-git clone <your-repository-url>
-cd <repository>
+git clone https://github.com/citla-aly/tlalli-M5stack.git
+cd tlalli-M5Stack
 ```
 
 ## 2. Docker Build and Deployment
@@ -135,6 +141,13 @@ Both the Flask backend and the Streamlit dashboard are containerized using Docke
 ```bash
 cd Backend
 ```
+
+**Note:** If you want to run `main.py` locally, you first need to install the required dependencies.
+
+```bash
+pip install -r requirements.txt
+```
+
 ### Required Environment Variables
 
 Create a `.env` file:
@@ -176,7 +189,16 @@ gcloud run deploy app-tlalli \
   --region europe-west6 \
   --allow-unauthenticated
 ```
+**Note:** If you want to run `app.py` locally, you first need to install the required dependencies.
 
+```bash
+pip install -r requirements.txt
+```
+Then the command 
+
+```bash
+streamlit run app.py
+```
 ## 5. M5Stack Deployment
 
 ## Requirements
@@ -199,7 +221,7 @@ env3_0 = unit.get(unit.ENV3, unit.PORTC)
 pir_0 = unit.get(unit.PIR, unit.PORTB)
 tvoc_0 = unit.get(unit.TVOC, unit.PORTA)
 ``` 
-# How to build and push a Docker Image
+# How to Build and Push a Docker Image
 
 When deploying with `gcloud run deploy --source .`, Google Cloud automatically builds and deploys the container image. Manual `docker build` and `docker push` commands are not required. If you want to control the Docker image yourself, use the following commands:
 
@@ -229,7 +251,7 @@ Where:
 * tlalli-app is the name of the Docker image.
 * latest is the image tag.
 
-**Note for beginners** 
+**Note:** 
 
 The image name and command structure depend on the container registry you are using to build and store the image.
 Google currently recommends using Artifact Registry instead of Google Container Registry (GCR) for newer projects. Artifact Registry uses a newer format such as:
