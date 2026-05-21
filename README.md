@@ -1,4 +1,4 @@
-# tlalli-M5Stack Plant Monitoring System
+# Plant Monitoring System: tlalli-M5Stack 
 
 ## Introduction
 
