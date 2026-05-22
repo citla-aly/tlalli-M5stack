@@ -1,97 +1,73 @@
-from flask import Flask, jsonify, request #libraries for create API endpoints and handle requests
+from flask import Flask, request #libraries for create API endpoints and handle requests
 from flask_cors import CORS #library to handle cross-origin requests, allowing frontend and backend to communicate. 
-import pandas as pd 
 import os
 from google.cloud import bigquery
 import requests
-from datetime import datetime
-import os 
 from dotenv import load_dotenv
 from datetime import datetime, timezone
-from llm import ask_gemini, ask_context, create_announcement #plant_advice Maybe remove plant advice.
-import json
+from llm import ask_gemini, ask_context, create_announcement
 from plants import plant_profiles, profile_humidity_alert
 import base64
 from google.cloud import texttospeech
 
-load_dotenv() # Reads the key value from .env and adds them to environment variable. 
+load_dotenv() # Reads the key value from .env and adds them to environment variable.
 
-# Load variables from .env to configure BigQuery client and be modular in the queries.
 project_id = os.getenv("project_id")
 hashpass = os.getenv("hashpass")
-dataset = os.getenv("bq_dataset","records")
-table = os.getenv("table","app")
+dataset = os.getenv("bq_dataset", "records")
+table = os.getenv("table", "app")
 bq_location = os.getenv("bq_location", "EU")
-#load variables for openweather API
-openweather_api_key = os.getenv("openweather_api_key")
+
+openweather_api_key = os.getenv("openweather_api_key") #load variables for openweather API
 weather_city = os.getenv("weather_city", "Lausanne")
 weather_country = os.getenv("weather_country", "CH")
-#model = os.getenv("model", "movie_recommender_model")
 
 #Validation of environment variables for BigQuery connection.
-
 if not project_id:
     raise ValueError("Missing environment variable 'project_id'")
 
-#Local credentials check
-credentials = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+credentials = os.getenv("GOOGLE_APPLICATION_CREDENTIALS") #Local credentials check
 
 if credentials and not os.path.isfile(credentials):
     raise FileNotFoundError(f"File not found: {credentials}")
 
-#object from google.cloud needed for API request
-client = bigquery.Client(project=project_id, location=bq_location)
-#TTS client initialization
-tts_client = texttospeech.TextToSpeechClient()
+client = bigquery.Client(project=project_id, location=bq_location) #object from google.cloud needed for API request
+tts_client = texttospeech.TextToSpeechClient() #TTS client initialization
 
-app = Flask(__name__) # Create a Flask instance
+app = Flask(__name__)
+CORS(app)
 
-q = f"""
-SELECT * FROM `{project_id}.{dataset}.{table}` LIMIT 10
-"""
-query_job = client.query(q)
-df = query_job.to_dataframe()
-#%%
-def water_recommendation(
-    indoor_h,
-    outdoor_t,
-    wind_speed,
-    weather_main,
-    forecast_main
-):
+def water_recommendation(indoor_h, outdoor_t, wind_speed, weather_main, forecast_main):
 
-    weather_main = str(weather_main)
+    weather_main = str(weather_main)  # Convert weather values to strings to avoid comparison errors
     forecast_main = str(forecast_main)
 
-    hot_weather = outdoor_t >= 28
+    hot_weather = outdoor_t >= 28 #Define environmental condition flags
     cool_weather = outdoor_t <= 18
     windy_weather = wind_speed >= 6
 
-    rainy_weather = (
-        weather_main in ["Rain", "Drizzle", "Thunderstorm"]
-        or
-        forecast_main in ["Rain", "Drizzle", "Thunderstorm"]
-    )
+    rainy_weather = (weather_main in ["Rain", "Drizzle", "Thunderstorm"] #Detect rainy conditions from current weather or forecast
+        or forecast_main in ["Rain", "Drizzle", "Thunderstorm"])
 
-    low_humidity = indoor_h < 40
+    low_humidity = indoor_h < 40 #Define thresholds
     high_humidity = indoor_h > 70
 
-    #rainy case: it can lead to overwatering and root rot.
+    # Rainy weather means soil usually stays wet longer, so watering should be avoided.
     if rainy_weather:
         return (
             "NO WATER",
             "Rainy weather detected. Soil will remain wet longer."
         )
-
+    # Cool weather reduces evaporation and plant water uptake.
     if cool_weather and not low_humidity:
         return (
             "LESS WATER",
             "Cool temperatures reduce water uptake."
         )
-    #Hot weather case 
+
     if hot_weather and low_humidity:
 
-        if windy_weather:
+        if windy_weather: # Wind increases evaporation even more.
             return (
                 "WATER MORE",
                 "Hot and windy conditions increase evaporation and transpiration."
@@ -101,95 +77,112 @@ def water_recommendation(
             "WATER NOW",
             "Hot and dry weather increases water loss."
         )
-    #Windy weather can dry out the soil faster. 
-    if windy_weather and low_humidity:
+
+    if windy_weather and low_humidity: #Windy and dry conditions can dry soil faster, so the user should check the soil before watering
         return (
             "CHECK SOIL",
             "Wind can dry plants faster than usual."
         )
-    #High humidity can stress plants and make them more vulnerable to pests and diseases.
+    
+    # High humidity means the environment is already moist, so extra watering may increase risk of overwatering.
     if high_humidity:
         return (
             "NO WATER",
             "Humidity is already high."
         )
-    # Default case: regular watering recommendation.
+
     return (
         "REGULAR WATER",
-        "Conditions look stable."
+        "Conditions look stable." #Default case for stable environmental conditions.
     )
 
-@app.route('/ask', methods=['GET'])
+
+@app.route("/")
+def hello_world():
+    return "<p>Hello, World!</p>"
+
+
+@app.route("/ask", methods=["GET"])
 def ask():
 
     try:
-
         question = request.args.get("question", "")
 
         if question == "":
-            return {
-                "status": "error",
-                "message": "Missing question"
-            }, 400
+            return {"status": "error", "message": "Missing question"}, 400
 
         answer = ask_gemini(question)
 
-        return {
-            "status": "success",
-            "question": question,
-            "answer": answer
-        }, 200
+        return {"status": "success","question": question, "answer": answer}, 200
 
     except Exception as e:
+        return { "status": "error", "message": str(e)}, 500
 
-        return {
-            "status": "error",
-            "message": str(e)
-        }, 500
-
-@app.route('/ask-data', methods=['GET'])
-def ask_data():
+@app.route("/ask-data", methods=["GET"])
+def ask_data(): #This endpoint provides sensor data context to Gemini to answer plant care questions. 
 
     try:
-
         question = request.args.get("question", "")
 
         if question == "":
-            return {
-                "status": "error",
-                "message": "Missing question"
-            }, 400
+            return {"status": "error","message": "Missing question"}, 400 #No question case
 
-        #Big Query data retrieval to build context for Gemini
-        query = """
+        question_lower = question.lower()
+
+        needs_weather = any(word in question_lower for word in [
+            "weather",
+            "rain",
+            "forecast",
+            "temperature",
+            "wind",
+            "outside",
+            "tomorrow",
+            "today"]) #Detect question about weather 
+
+        needs_plant = any(word in question_lower for word in [
+            "plant",
+            "water",
+            "watering",
+            "humidity",
+            "soil",
+            "dry"]) #Detect question about plant care
+
+        needs_history = any(word in question_lower for word in [
+            "history",
+            "before",
+            "past",
+            "trend",
+            "last",
+            "yesterday",
+            "ago"]) #Detect question about past sensor data
+        #Context
+        query = """ 
         SELECT
           timestamp,
           indoor_t,
           indoor_h,
           outdoor_t,
           weather_forecast,
-          weather_icon,
           speed,
-          air_quality,
           air_quality_status,
           recommendation,
           detection
         FROM `assisment1.records.app`
         ORDER BY timestamp DESC
-        LIMIT 30
+        LIMIT 10
         """
 
-        rows = client.query(query).result()
+        rows = list(client.query(query).result()) 
+
+        if len(rows) == 0: # Handle empty database case
+            return {
+                "status": "empty","message": "No sensor data available."}, 200
+
+        latest_row = rows[0]
 
         sensor_lines = []
-
-        latest_row = None
-
+     # This historical context is only added if the question requires it.
         for row in rows:
-
-            if latest_row is None:
-                latest_row = row
-
             sensor_lines.append(
                 "timestamp: "
                 + str(row.timestamp)
@@ -203,8 +196,6 @@ def ask_data():
                 + str(row.weather_forecast)
                 + ", wind_speed: "
                 + str(row.speed)
-                + ", air_quality: "
-                + str(row.air_quality)
                 + ", air_quality_status: "
                 + str(row.air_quality_status)
                 + ", recommendation: "
@@ -215,67 +206,100 @@ def ask_data():
 
         recent_sensor_data = "\n".join(sensor_lines)
 
-        #Weather data retrieval for context
-        weather_data = {}
+        context_parts = []
 
-        try:
-            weather_response = get_weather()
-            weather_payload = weather_response[0].get_json()
-
-            if weather_payload.get("status") == "success":
-                weather_data = weather_payload.get("data", {})
-
-        except:
+        context_parts.append(
+            """
+LATEST CONDITIONS:
+Indoor temperature: {indoor_t}
+Indoor humidity: {indoor_h}
+Outdoor temperature: {outdoor_t}
+Weather: {weather}
+Wind speed: {wind_speed}
+Air quality status: {air_quality_status}
+Current recommendation: {recommendation}
+Motion detected: {detection}
+""".format(
+                indoor_t=str(latest_row.indoor_t),
+                indoor_h=str(latest_row.indoor_h),
+                outdoor_t=str(latest_row.outdoor_t),
+                weather=str(latest_row.weather_forecast),
+                wind_speed=str(latest_row.speed),
+                air_quality_status=str(latest_row.air_quality_status),
+                recommendation=str(latest_row.recommendation),
+                detection=str(latest_row.detection)
+            )
+        ) 
+        # Add weather and forecast data only if the question requires it
+        if needs_weather:
             weather_data = {}
 
-        #Forecast data retrieval for context
-        forecast_data = []
+            try:
+                weather_response = get_weather()
+                weather_payload = weather_response[0]
 
-        try:
-            forecast_response = forecast()
-            forecast_payload = forecast_response[0].get_json()
+                if weather_payload.get("status") == "success":
+                    weather_data = weather_payload.get("data", {})
 
-            if forecast_payload.get("status") == "success":
-                forecast_data = forecast_payload.get("data", [])
+            except:
+                weather_data = {}
 
-        except:
             forecast_data = []
 
-        forecast_lines = []
+            try:
+                forecast_response = forecast()
+                forecast_payload = forecast_response[0]
 
-        for item in forecast_data[:12]:
-            forecast_lines.append(
-                "datetime: "
-                + str(item.get("datetime", "--"))
-                + ", temperature: "
-                + str(item.get("temperature", "--"))
-                + ", weather_main: "
-                + str(item.get("weather_main", "--"))
-                + ", description: "
-                + str(item.get("weather_description", "--"))
-            )
+                if forecast_payload.get("status") == "success":
+                    forecast_data = forecast_payload.get("data", [])
 
-        forecast_text = "\n".join(forecast_lines)
+            except:
+                forecast_data = []
 
-        #Build context for Gemini
-        sensor_data = """
-LATEST BIGQUERY ROW:
-{latest_row}
+            forecast_lines = []
 
-RECENT SENSOR HISTORY:
-{recent_sensor_data}
+            for item in forecast_data[:12]:
+                forecast_lines.append(
+                    "datetime: "
+                    + str(item.get("datetime", "--"))
+                    + ", temperature: "
+                    + str(item.get("temperature", "--"))
+                    + ", weather_main: "
+                    + str(item.get("weather_main", "--"))
+                    + ", description: "
+                    + str(item.get("weather_description", "--"))
+                    + ", rain_probability: "
+                    + str(item.get("rain_probability", "--"))
+                )
 
+            forecast_text = "\n".join(forecast_lines)
+
+            context_parts.append(
+                """
 CURRENT WEATHER:
 {weather_data}
 
 FORECAST:
 {forecast_text}
-""".format(
-            latest_row=str(latest_row),
-            recent_sensor_data=recent_sensor_data,
-            weather_data=str(weather_data),
-            forecast_text=forecast_text
-        )
+""".format(weather_data=str(weather_data),forecast_text=forecast_text))
+
+        if needs_history:
+            context_parts.append(
+                """
+RECENT SENSOR HISTORY:
+{recent_sensor_data}
+""".format(recent_sensor_data=recent_sensor_data))
+
+        if needs_plant: #Add plant-care instructions only for plant-related questions
+            context_parts.append(
+                """
+PLANT CARE CONTEXT:
+Use indoor humidity, current recommendation, weather, wind, and forecast when available.
+If the question is about watering, answer with one clear recommendation..
+"""
+            )
+
+        sensor_data = "\n".join(context_parts)
 
         answer = ask_context(question, sensor_data)
 
@@ -291,14 +315,11 @@ FORECAST:
             "status": "error",
             "message": str(e)
         }, 500
-
-@app.route('/plant-advice', methods=['GET'])
-
-@app.route('/plant-advice', methods=['GET'])
+    
+@app.route("/plant-advice", methods=["GET"]) # Endpoint that returns plant-profile advice based on the latest indoor humidity data
 def get_plant_advice():
 
     try:
-
         plant_profile = request.args.get("plant_profile", "general")
 
         if plant_profile not in plant_profiles:
@@ -307,9 +328,7 @@ def get_plant_advice():
         query = """
         SELECT
           timestamp,
-          indoor_t,
           indoor_h,
-          air_quality,
           air_quality_status,
           recommendation
         FROM `assisment1.records.app`
@@ -326,14 +345,11 @@ def get_plant_advice():
             }, 200
 
         latest = rows[0]
-        indoor_h = float(latest.indoor_h)
+        indoor_h = float(latest.indoor_h)   # Convert humidity to float for comparisons
+        # Analyze humidity according to plant profile
+        humidity_result = profile_humidity_alert(indoor_h, plant_profile)
 
-        humidity_result = profile_humidity_alert(
-            indoor_h,
-            plant_profile
-        )
-
-        return {
+        return {  # Return plant recommendation response
             "status": "success",
             "plant_profile": plant_profile,
             "plant_name": plant_profiles[plant_profile]["name"],
@@ -347,57 +363,51 @@ def get_plant_advice():
         }, 200
 
     except Exception as e:
-
-        return {
-            "status": "error",
-            "message": str(e)
-        }, 500         
-@app.route('/recommendation', methods=['GET'])
-def get_recommendation():
-
-    try:
-
-        indoor_h = float(request.args.get("indoor_h", 0))
-        outdoor_t = float(request.args.get("outdoor_t", 0))
-        wind_speed = float(request.args.get("wind_speed", 0))
-        weather_main = request.args.get("weather_main", "--")
-        forecast_main = request.args.get("forecast_main", "--")
-
-        recommendation, reason = water_recommendation(
-            indoor_h,
-            outdoor_t,
-            wind_speed,
-            weather_main,
-            forecast_main
-        )
-
-        return {
-            "status": "success",
-            "recommendation": recommendation,
-            "reason": reason
-        }, 200
-
-    except Exception as e:
-
         return {
             "status": "error",
             "message": str(e)
         }, 500
-    
-@app.route('/send-to-bigquery', methods=['POST'])
+
+
+@app.route("/recommendation", methods=["GET"])
+def get_recommendation(): # Endpoint used to calculate the watering recommendation.
+
+    try: # Default values are used to avoid errors if a parameter is missing
+        indoor_h = float(request.args.get("indoor_h", 0))
+        outdoor_t = float(request.args.get("outdoor_t", 0))
+        wind_speed = float(request.args.get("wind_speed", 0))
+
+        # Read current and forecast weather conditions.
+        weather_main = request.args.get("weather_main", "--")
+        forecast_main = request.args.get("forecast_main", "--")
+
+        recommendation, reason = water_recommendation(# Apply rule-based watering recommendation logic.
+            indoor_h,
+            outdoor_t,
+            wind_speed,
+            weather_main,
+            forecast_main)
+
+        return {"status": "success", # Return recommendation result to Streamlit or M5Stack.
+            "recommendation": recommendation,
+            "reason": reason}, 200
+
+    except Exception as e:
+        return {"status": "error","message": str(e)}, 500 # Return error message if something fails.
+
+#Endpoint used by M5stack to send data to big query. 
+@app.route("/send-to-bigquery", methods=["POST"]) 
 def send_to_bigquery():
+
     try:
-        body = request.get_json(force=True)
+        body = request.get_json(force=True) # Read JSON body from the request.
 
-        if body["passwd"] != hashpass:
-            return {
-                "status": "failed",
-                "error": "Incorrect Password"
-            }, 401
+        if body["passwd"] != hashpass: # This prevents unauthorized devices from writing to BigQuery
+            return {"status": "failed", "error": "Incorrect Password"}, 401
 
-        data = body["values"]
+        data = body["values"] # Extract sensor values sent by the M5Stack.
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc) # This ensures all records use a consistent UTC time.
 
         data["timestamp"] = now.strftime("%Y-%m-%d %H:%M:%S")
         data["date"] = now.strftime("%Y-%m-%d")
@@ -407,7 +417,7 @@ def send_to_bigquery():
         names = ""
         values = ""
 
-        for k, v in data.items():
+        for k, v in data.items(): # Convert Python values into valid SQL values.
             names += f"{k},"
 
             if isinstance(v, bool):
@@ -421,21 +431,17 @@ def send_to_bigquery():
             else:
                 values += f"'{v}',"
 
-        names = names[:-1]
+        names = names[:-1] # Remove the last comma from column names and values.
         values = values[:-1]
 
-        q += f"({names}) VALUES({values})"
+        q += f"({names}) VALUES({values})" #Finish constructing the SQL query. 
 
-        query_job = client.query(q)
+        query_job = client.query(q) # Execute query in BigQuery.
         query_job.result()
 
-        return {
-            "status": "success",
-            "data": data,
-            "query": q
-        }, 200
+        return {"status": "success", "data": data, "query": q}, 200
 
-    except Exception as e:
+    except Exception as e: # Print error in Cloud Run logs for debugging.
         print("BIGQUERY INSERT ERROR:", str(e))
         print("BODY:", body)
 
@@ -444,21 +450,15 @@ def send_to_bigquery():
             "message": str(e),
             "body": body
         }, 500
-@app.route('/get-data', methods=['GET'])
-def get_data():
-    return "<p>Data retrieved from BigQuery!</p>"
 
-@app.route("/") 
-def hello_world():
-    return "<p>Hello, World!</p>"
-
-#Endoint fr the app 
-
-@app.route('/get-history', methods=['GET'])
+# The Streamlit dashboard uses this endpoint to display data
+@app.route("/get-history", methods=["GET"])
 def get_history():
+
     try:
         limit = request.args.get("limit", default=100, type=int)
 
+        # Retrieve recent records ordered by timestamp.
         q = f"""
         SELECT *
         FROM `{project_id}.{dataset}.{table}`
@@ -471,34 +471,36 @@ def get_history():
         rows = query_job.result()
 
         data = []
+
+        # Convert BigQuery rows into JSON-serializable objects
         for row in rows:
             item = dict(row)
 
-            if "timestamp" in item and item["timestamp"] is not None:
+            if "timestamp" in item and item["timestamp"] is not None: # Convert timestamp objects into ISO format strings.
                 item["timestamp"] = item["timestamp"].isoformat()
 
-            if "date" in item and item["date"] is not None:
+            if "date" in item and item["date"] is not None: # Convert date objects into strings.
                 item["date"] = str(item["date"])
 
             data.append(item)
 
-        return {
+        return {  # Return historical sensor data
             "status": "success",
             "data": data
         }, 200
 
-    except Exception as e:
+    except Exception as e: #Return error response if query fails.
         return {
             "status": "error",
             "message": str(e),
             "query": q
         }, 500
 
-# OpenWeather endpoint
-
-@app.route('/fetch', methods=['GET'])
+# Endpoint used to retrieve the latest sensor record.
+@app.route("/fetch", methods=["GET"])
 def fetch():
-    try:
+
+    try: # Retrieve the most recent BigQuery row.
         q = f"""
         SELECT *
         FROM `{project_id}.{dataset}.{table}`
@@ -510,6 +512,7 @@ def fetch():
         query_job = client.query(q)
         rows = list(query_job.result())
 
+         # Handle empty database case.
         if not rows:
             return {
                 "status": "empty",
@@ -524,7 +527,7 @@ def fetch():
         if item.get("date") is not None:
             item["date"] = str(item["date"])
 
-        return {
+        return { # Return latest environmental data.
             "status": "success",
             "data": item
         }, 200
@@ -535,19 +538,21 @@ def fetch():
             "message": str(e)
         }, 500
 
-@app.route('/weather', methods=['GET'])
+# Endpoint used to retrieve current outdoor weather conditions from OpenWeather API.
+@app.route("/weather", methods=["GET"])
 def get_weather():
+
     try:
-        if not openweather_api_key:
+        if not openweather_api_key: # Validate OpenWeather API key.
             return {
                 "status": "error",
                 "message": "Missing OPENWEATHER_API_KEY"
             }, 500
 
-        city = request.args.get("city", weather_city)
+        city = request.args.get("city", weather_city)  # Read city and country parameters.
         country = request.args.get("country", weather_country)
 
-        url = "https://api.openweathermap.org/data/2.5/weather"
+        url = "https://api.openweathermap.org/data/2.5/weather"  # OpenWeather current weather endpoint.
 
         params = {
             "q": f"{city},{country}",
@@ -555,12 +560,12 @@ def get_weather():
             "units": "metric"
         }
 
-        response = requests.get(url, params=params)
+        response = requests.get(url, params=params, timeout=10)
         response.raise_for_status()
 
         weather = response.json()
 
-        data = {
+        data = { # Format weather response data.
             "city": city,
             "country": country,
             "outdoor_t": weather["main"]["temp"],
@@ -569,22 +574,17 @@ def get_weather():
             "weather_main": weather["weather"][0]["main"],
             "weather_icon": weather["weather"][0]["icon"],
             "wind_speed": weather["wind"]["speed"],
-            "timestamp": datetime.now(timezone.utc).isoformat()
-        }
+            "timestamp": datetime.now(timezone.utc).isoformat()}
 
-        return {
-            "status": "success",
-            "data": data
-        }, 200
+        return { "status": "success", "data": data}, 200
 
     except Exception as e:
-        return {
-            "status": "error",
-            "message": str(e)
-        }, 500
-    
-@app.route('/forecast', methods=['GET'])
+        return { "status": "error", "message": str(e)}, 500
+
+# Endpoint used to retrieve a 5-day weather forecast
+@app.route("/forecast", methods=["GET"])
 def forecast():
+
     try:
         if not openweather_api_key:
             return {
@@ -603,15 +603,15 @@ def forecast():
             "units": "metric"
         }
 
-        response = requests.get(url, params=params)
+        response = requests.get(url, params=params, timeout=10) # Request forecast data.
         response.raise_for_status()
 
         raw = response.json()
 
-        forecast = []
+        forecast_data = []
 
         for item in raw["list"][:40]:
-            forecast.append({
+            forecast_data.append({
                 "datetime": item["dt_txt"],
                 "temperature": item["main"]["temp"],
                 "humidity": item["main"]["humidity"],
@@ -625,7 +625,7 @@ def forecast():
             "status": "success",
             "city": city,
             "country": country,
-            "data": forecast
+            "data": forecast_data
         }, 200
 
     except Exception as e:
@@ -633,11 +633,12 @@ def forecast():
             "status": "error",
             "message": str(e)
         }, 500
-    
-# TTS endpoint
-@app.route('/announcement', methods=['GET'])
+
+# Endpoint used to generate spoken plant-care announcements.
+@app.route("/announcement", methods=["GET"])
 def announcement():
-    try:
+
+    try: # Retrieve recent environmental records.
         query = """
         SELECT
           timestamp,
@@ -646,7 +647,6 @@ def announcement():
           outdoor_t,
           weather_forecast,
           speed,
-          air_quality,
           air_quality_status,
           recommendation
         FROM `assisment1.records.app`
@@ -657,7 +657,7 @@ def announcement():
         rows = client.query(query).result()
 
         sensor_lines = []
-
+        # Convert sensor records into readable context text.
         for row in rows:
             sensor_lines.append(
                 "timestamp: " + str(row.timestamp)
@@ -666,15 +666,15 @@ def announcement():
                 + ", outdoor_t: " + str(row.outdoor_t)
                 + ", weather: " + str(row.weather_forecast)
                 + ", wind_speed: " + str(row.speed)
-                + ", air_quality: " + str(row.air_quality)
                 + ", air_quality_status: " + str(row.air_quality_status)
                 + ", recommendation: " + str(row.recommendation)
             )
 
         sensor_data = "\n".join(sensor_lines)
 
-        message = create_announcement(sensor_data)
-        message = (
+        message = create_announcement(sensor_data) # Generate short plant-care announcement with Gemini.
+
+        message = (  # Remove unexpected HTML or markdown formatting.
             message
             .replace("```html", "")
             .replace("```", "")
@@ -685,31 +685,31 @@ def announcement():
             .replace("<p>", "")
             .strip()
         )
-        synthesis_input = texttospeech.SynthesisInput(text=message)
 
-        voice = texttospeech.VoiceSelectionParams(
-            language_code="en-US",
-            name="en-US-Neural2-F"
-        )
+        synthesis_input = texttospeech.SynthesisInput(text=message) # Prepare text for speech synthesis.
 
-        audio_format = request.args.get("format", "mp3")
-        if audio_format == "wav":
+        # Configure Google TTS voice.
+        voice = texttospeech.VoiceSelectionParams(language_code="en-US", name="en-US-Neural2-F")
+
+        audio_format = request.args.get("format", "mp3") # Read requested audio format.
+
+        if audio_format == "wav":  #Configure WAV audio output.
             audio_config = texttospeech.AudioConfig(
                 audio_encoding=texttospeech.AudioEncoding.LINEAR16,
                 sample_rate_hertz=16000
             )
-        else:
+        else: # Default audio output is MP3.
             audio_format = "mp3"
             audio_config = texttospeech.AudioConfig(
                 audio_encoding=texttospeech.AudioEncoding.MP3
             )
 
-        response = tts_client.synthesize_speech(
+        response = tts_client.synthesize_speech( # Generate speech audio from text.
             input=synthesis_input,
             voice=voice,
-            audio_config=audio_config
-        )
+            audio_config=audio_config)
 
+        # Convert audio bytes into base64 string so the M5Stack device can easily decode it.
         audio_base64 = base64.b64encode(response.audio_content).decode("utf-8")
 
         return {
@@ -724,7 +724,8 @@ def announcement():
             "status": "error",
             "message": str(e)
         }, 500
-    
+
+# Run Flask locally.
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
     app.run(host="0.0.0.0", port=port)

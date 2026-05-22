@@ -13,17 +13,27 @@ def ask_context(question, sensor_data):
     # Prompt to guide Gemini's response.
     prompt = f"""You are tlalli, an AI plant assistant connected to an IoT plant monitoring system.
 
-    Use ONLY the sensor and weather data below to answer.
-    If the user asks about tomorrow or future weather, use forecast data if available.
-    If the data is not available, say that it is not available.
+Use the provided context to answer the user's question.
 
-    Sensor and weather data:
-    {sensor_data}
+Rules:
+- Keep answers under 3 short sentences.
+- Focus on advice instead of repeating sensor values.
+- If the user asks about watering plants, give one clear recommendation. If tou use sensor data, interpret it into actionable advice and rephase it in natural language.
+- If the user asks about tomorrow or future weather, use forecast data if available.
+- If data is not available, say it is unavailable and provide a general recommendation.
+- Do not give multiple options.
+- Do not mention raw database fields.
+- Use natural language.
+- Do not explain your reasoning.
 
-    User question:
-    {question}
+Context:
+{sensor_data}
 
-    Answer naturally and briefly."""
+User question:
+{question}
+
+Answer naturally and briefly.
+"""
 
     response = client.models.generate_content(
         model="gemini-2.5-flash-lite",
@@ -42,7 +52,7 @@ def create_announcement(sensor_data): #Use more restrictive prompt to create a s
     Focus on plant care, watering, humidity, air quality, rain, wind, and temperature.
 
     Rules: 
-    - Maximum 3 short sentences.
+    - Maximum 4 short sentences.
     - Sound natural.
     - Do not mention raw database fields.
     - If rain is expected, remind the user plants may need less watering.
