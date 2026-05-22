@@ -9,7 +9,7 @@ This project is especially relevant for people living in places with constantly 
 
 ---
 
-# Repository Structure
+# Repository structure
 
 ## 1. App
 
@@ -63,7 +63,7 @@ Contains all files related to the M5Stack Core2 device.
 ---
 
 # Architecture 
-## Hardware Components
+## Hardware components
 
 * **M5Stack Core2**
   * Main IoT device and user interface
@@ -79,7 +79,7 @@ Contains all files related to the M5Stack Core2 device.
   * Presence detection
   * Triggering voice announcements and recommendations
 
-## Software Components
+## Software components
 
 ### Backend
 
@@ -105,7 +105,7 @@ Contains all files related to the M5Stack Core2 device.
   * Historical charts and recommendations
   * AI interaction through “Ask tlalli”
 
-### External APIs and AI Services
+### External APIs and AI services
 
 * **OpenWeather API**
   * Current outdoor weather conditions
@@ -121,20 +121,20 @@ Contains all files related to the M5Stack Core2 device.
 
 ---
 
-# Deployment Guide
+# Deployment guide
 
-## 1. Clone Repository
+## 1. Clone repository
 
 ```bash
 git clone https://github.com/citla-aly/tlalli-M5stack.git
 cd tlalli-M5Stack
 ```
 
-## 2. Docker Build and Deployment
+## 2. Docker build and deployment
 
 Both the Flask backend and the Streamlit dashboard are containerized using Docker and deployed with Google Cloud Run.
 
-## 3. Backend Deployment (Cloud Run)
+## 3. Backend deployment (Cloud Run)
 
 ### Navigate to backend folder
 
@@ -148,7 +148,7 @@ cd Backend
 pip install -r requirements.txt
 ```
 
-### Required Environment Variables
+### Required environment variables
 
 Create a `.env` file:
 
@@ -173,7 +173,7 @@ gcloud run deploy backend-tlalli \
   --region europe-west6 \
   --allow-unauthenticated
 ```
-## 4. Streamlit Deployment (Cloud Run)
+## 4. Streamlit deployment (Cloud Run)
 
 ### Navigate to streamlit folder
 
@@ -181,7 +181,7 @@ gcloud run deploy backend-tlalli \
 cd App
 ```
 
-### Deploy Streamlit
+### Deploy streamlit
 
 ```bash
 gcloud run deploy app-tlalli \
@@ -199,7 +199,7 @@ Then the command
 ```bash
 streamlit run app.py
 ```
-## 5. M5Stack Deployment
+## 5. M5Stack deployment
 
 ## Requirements
 
@@ -221,7 +221,7 @@ env3_0 = unit.get(unit.ENV3, unit.PORTC)
 pir_0 = unit.get(unit.PIR, unit.PORTB)
 tvoc_0 = unit.get(unit.TVOC, unit.PORTA)
 ``` 
-# How to Build and Push a Docker Image
+# How to build and push a Docker image
 
 When deploying with `gcloud run deploy --source .`, Google Cloud automatically builds and deploys the container image. Manual `docker build` and `docker push` commands are not required. If you want to control the Docker image yourself, use the following commands:
 
@@ -268,9 +268,9 @@ docker push DOCKER_USERNAME/tlalli-app:latest
 ```
 ---
 
-# API Endpoints
+# API endpoints
 
-## Backend Endpoints
+## Backend endpoints
 
 | Endpoint            | Description                       |
 | ------------------- | --------------------------------- |
@@ -287,7 +287,7 @@ docker push DOCKER_USERNAME/tlalli-app:latest
 
 ---
 
-# Voice Announcement Logic
+# Voice announcement logic
 
 When motion is detected:
 
@@ -302,7 +302,7 @@ Example:
 
 ---
 
-# Dashboard Features
+# Dashboard features
 
 The Streamlit dashboard includes:
 
@@ -316,7 +316,7 @@ The Streamlit dashboard includes:
 
 ---
 
-# Example Questions for AI Assistant
+# Example questions for AI assistant
 
 * “What was the temperature yesterday?”
 * “Did humidity exceed 50%?”
@@ -356,7 +356,7 @@ https://app-tlalli-667397382920.europe-west6.run.app/
 
 https://www.youtube.com/watch?v=wQ95jiKTjNw
 
-# Streamlit Dashboard
+# Streamlit dashboard
 
 
 <p align="center">
