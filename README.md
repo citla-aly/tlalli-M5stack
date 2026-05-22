@@ -345,6 +345,8 @@ Alejandra Citlalli Pacheco
 
 # License
 
+MIT License
+
 This project was created for educational purposes.
 
 
