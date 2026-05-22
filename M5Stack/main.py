@@ -14,12 +14,9 @@ screen = M5Screen()
 screen.clean_screen()
 screen.set_screen_bg_color(0x000000)
 
-wifiCfg.autoConnect(lcdShow=False) #TODO: set credentials in wifiCfg.py, prove this works without blocking the UI
+wifiCfg.autoConnect(lcdShow=False) 
 
-try:
-    ntptime.client(host='pool.ntp.org', timezone=2)
-except:
-    pass
+ntptime.client(host='pool.ntp.org', timezone=2)
 
 screen.clean_screen()
 screen.set_screen_bg_color(0x000000)
