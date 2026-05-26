@@ -39,7 +39,7 @@ WEATHER_EVERY_SECONDS = 600
 last_send_time = 0
 last_weather_time = 0
 
-passwd = "passwordtest" #Password converted into hash code to send data safetly.
+passwd = "YOUR_PASSWORD" #Password converted into hash code to send data safetly.
 h = hashlib.sha256(passwd.encode())
 passwd_hash = binascii.hexlify(h.digest()).decode()
 
