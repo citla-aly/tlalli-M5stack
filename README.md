@@ -339,7 +339,7 @@ The Streamlit dashboard includes:
 
 # Author
 
-Alejandra Citlalli Pacheco
+Alejandra Citlalli Pacheco Tovar
 
 ---
 
