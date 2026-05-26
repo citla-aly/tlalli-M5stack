@@ -370,5 +370,5 @@ https://www.youtube.com/watch?v=wQ95jiKTjNw
 </p>
 
 <p align="center">
-  <img src="images/image(2).png" width="700">
+  <img src="images/screen.png" width="700">
 </p>
